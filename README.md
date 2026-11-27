@@ -6,7 +6,7 @@ Cada uno tiene su propia base de datos MySQL, que se crea sola al iniciar (`crea
 | Microservicio   | Puerto | Base de datos   | Qué hace |
 |-----------------|--------|-----------------|----------|
 | `usuarios`      | 9091   | `usuarios`      | Registro, login, recuperación de contraseña, perfiles, roles y Plan Pro |
-| `cursos`        | 9092   | `cursos`        | Catálogo de capacitaciones |
+| `cursos`        | 9092   | `cursos`        | Catálogo de capacitaciones, recetas y productos |
 | `interacciones` | 9093   | `interacciones` | Inscripciones a cursos, progreso por lección y preguntas al instructor |
 
 App Android: https://github.com/AmaroLC8/MasterMartini
@@ -139,6 +139,43 @@ del instructor `instructor@example.com` (`instructorId` = 2). Los videos (`video
 quedan en `null` hasta que se suban a AWS S3. Se guardan en la tabla nueva `capacitaciones` (junto con
 `modulos`, `lecciones`, `capacitacion_logros` y `capacitacion_incluye`); la tabla antigua `cursos`
 ya no se usa y se puede borrar.
+
+### Recetas y productos
+
+El mismo microservicio `cursos` (puerto 9092, base `cursos`) entrega las recetas y los productos del catálogo,
+que antes estaban fijos en la app.
+
+| Método | Ruta | Permiso | Respuesta OK |
+|--------|------|---------|--------------|
+| GET    | `/api/recetas`        | Público | 200 |
+| GET    | `/api/recetas/{id}`   | Público (404 `"Receta no encontrada"`) | 200 |
+| POST   | `/api/recetas`        | ADMINISTRADOR | 201 |
+| PUT    | `/api/recetas/{id}`   | ADMINISTRADOR | 200 |
+| DELETE | `/api/recetas/{id}`   | ADMINISTRADOR | 204 |
+| GET    | `/api/productos`      | Público | 200 |
+| GET    | `/api/productos/{id}` | Público (404 `"Producto no encontrado"`) | 200 |
+| POST   | `/api/productos`      | ADMINISTRADOR | 201 |
+| PUT    | `/api/productos/{id}` | ADMINISTRADOR | 200 |
+| DELETE | `/api/productos/{id}` | ADMINISTRADOR | 204 |
+
+POST, PUT y DELETE necesitan el header **`X-Usuario-Id`** y el microservicio `usuarios` encendido
+(mismo `UsuariosClient` que los cursos: `403` si no es administrador, `503` si `usuarios` está apagado).
+
+Los campos son los mismos de los modelos de la app:
+- **Receta** (`Curso.kt`): `id`, `titulo`, `insumo`, `chef`, `duracion`, `pasos`, `categoria`, `descripcion`,
+  `ingredientes`, `rendimiento`, `dificultad`, `esVegano`, `videoUrl`, `imagenUrl`.
+- **Producto** (`Producto.kt`): `id`, `nombre`, `linea`, `descripcion`, `usos`, `esVegano`, `imagenUrl`.
+
+Validaciones al crear o editar:
+- Receta: todos los textos son obligatorios menos `videoUrl` e `imagenUrl`; `pasos` e `ingredientes` deben tener
+  al menos 1 elemento; `categoria` debe ser `Chocolatería`, `Pastelería`, `Panadería`, `Heladería`, `Decoración`
+  o `Cocina`; `dificultad` debe ser `Fácil`, `Media` o `Avanzada`.
+- Producto: `nombre`, `linea` y `descripcion` son obligatorios; `usos` debe tener al menos 1 elemento; `linea` debe ser
+  `Margarinas`, `Mantecas`, `Cremas vegetales`, `Chocolates y coberturas`, `Pastelería instantánea` o `Fritura`.
+
+Al iniciar con las tablas vacías, la clase `config/CatalogoSeeder` carga las 10 recetas y los 18 productos que tenía
+la app (mismos ids, textos y URL de Cloudinary). Se guardan en las tablas `recetas`, `receta_pasos`,
+`receta_ingredientes`, `productos` y `producto_usos`.
 
 ## Endpoints de `interacciones` (puerto 9093)
 
