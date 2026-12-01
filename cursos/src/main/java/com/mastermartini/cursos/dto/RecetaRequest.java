@@ -47,5 +47,8 @@ public record RecetaRequest(
 
         // Opcionales: pueden venir en null.
         String videoUrl,
-        String imagenUrl
+        String imagenUrl,
+
+        // Opcional: true = receta exclusiva del Plan Pro (al crear, si no viene queda en false; al editar, no cambia).
+        Boolean soloPlanPro
 ) {}

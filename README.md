@@ -33,6 +33,9 @@ App Android / Postman
    - **Siempre borra** los headers `X-Usuario-Id` y `X-Usuario-Rol` que mande el cliente, así nadie puede hacerse pasar por otro.
    - Deja pasar sin token las rutas públicas: `POST /api/usuarios/registro`, `/login`, `/recuperar` y `/restablecer`,
      y cualquier `GET` de `/api/cursos/**`, `/api/recetas/**` y `/api/productos/**` (incluye `GET /api/cursos/{id}/preguntas`).
+   - **Autenticación opcional en las rutas públicas:** si una ruta pública trae `Authorization: Bearer <token>` válido,
+     el gateway también agrega `X-Usuario-Id` y `X-Usuario-Rol` (así `cursos` sabe si quien pide una receta tiene Plan Pro).
+     Si no trae token o el token es inválido/alterado/vencido, sigue como anónimo: **en las rutas públicas nunca responde 401**.
    - En el resto valida la firma y el vencimiento del token y agrega `X-Usuario-Id` (id del usuario) y `X-Usuario-Rol`.
 4. Los microservicios no cambiaron: siguen leyendo `X-Usuario-Id` y revisando los permisos como antes.
    Las llamadas internas entre ellos (`RestClient`) van directo, sin pasar por el gateway.
@@ -272,8 +275,8 @@ que antes estaban fijos en la app.
 
 | Método | Ruta | Permiso | Respuesta OK |
 |--------|------|---------|--------------|
-| GET    | `/api/recetas`        | Público | 200 |
-| GET    | `/api/recetas/{id}`   | Público (404 `"Receta no encontrada"`) | 200 |
+| GET    | `/api/recetas`        | Público (las del Plan Pro llegan bloqueadas sin acceso) | 200 |
+| GET    | `/api/recetas/{id}`   | Público (404 `"Receta no encontrada"`; bloqueada sin acceso) | 200 |
 | POST   | `/api/recetas`        | ADMINISTRADOR | 201 |
 | PUT    | `/api/recetas/{id}`   | ADMINISTRADOR | 200 |
 | DELETE | `/api/recetas/{id}`   | ADMINISTRADOR | 204 |
@@ -288,7 +291,8 @@ POST, PUT y DELETE necesitan el token (el gateway agrega **`X-Usuario-Id`**) y e
 
 Los campos son los mismos de los modelos de la app:
 - **Receta** (`Curso.kt`): `id`, `titulo`, `insumo`, `chef`, `duracion`, `pasos`, `categoria`, `descripcion`,
-  `ingredientes`, `rendimiento`, `dificultad`, `esVegano`, `videoUrl`, `imagenUrl`.
+  `ingredientes`, `rendimiento`, `dificultad`, `esVegano`, `videoUrl`, `imagenUrl`, más `soloPlanPro` y `bloqueada`
+  (ver "Recetas exclusivas del Plan Pro").
 - **Producto** (`Producto.kt`): `id`, `nombre`, `linea`, `descripcion`, `usos`, `esVegano`, `imagenUrl`.
 
 Validaciones al crear o editar:
@@ -301,6 +305,22 @@ Validaciones al crear o editar:
 Al iniciar con las tablas vacías, la clase `config/CatalogoSeeder` carga las 10 recetas y los 18 productos que tenía
 la app (mismos ids, textos y URL de Cloudinary). Se guardan en las tablas `recetas`, `receta_pasos`,
 `receta_ingredientes`, `productos` y `producto_usos`.
+
+### Recetas exclusivas del Plan Pro
+
+- Cada receta tiene `soloPlanPro` (`true` = exclusiva del Plan Pro). En la base es una columna nullable para que
+  `ddl-auto=update` la agregue sin romper bases existentes (incluida la de AWS); en el JSON siempre llega como
+  `true`/`false` (`null` = `false`).
+- Al crear (`POST`) se puede mandar `"soloPlanPro": true`; si no viene, queda en `false`. Al editar (`PUT`), si no
+  viene, se mantiene el valor que tenía.
+- Al iniciar, `CatalogoSeeder` completa las recetas que tienen `soloPlanPro` en `null`: quedan exclusivas las de id
+  **1** (Curva de Templado en Chocolatería), **3** (Laminado de Masa de Hoja Artesanal) y **6** (Ganache y Relleno
+  para Macarons), y el resto en `false`. Como solo toca las que están en `null`, se puede reiniciar sin problema y
+  respeta los cambios que haga el administrador.
+- `GET /api/recetas` y `GET /api/recetas/{id}` leen `X-Usuario-Id` **si viene** (el gateway lo agrega cuando la app
+  manda el token). Tiene acceso quien tiene Plan Pro o es `ADMINISTRADOR` o `INSTRUCTOR` (se consulta a `usuarios`).
+- Si la receta es exclusiva y quien pide no tiene acceso (anónimo, sin Plan Pro, o `usuarios` no responde), llega con
+  `pasos` e `ingredientes` vacíos, `videoUrl` en `null` y **`bloqueada: true`**. En el resto de los casos `bloqueada: false`.
 
 ## Endpoints de `interacciones` (puerto 9093)
 
@@ -331,12 +351,17 @@ Respuesta: `{id, usuarioId, cursoId, cursoTitulo, fechaInscripcion, leccionesCom
 |--------|------|---------|--------------|
 | GET    | `/cursos/{cursoId}/preguntas` | Público (de la más nueva a la más antigua) | 200 |
 | POST   | `/cursos/{cursoId}/preguntas` (body `{"texto": "..."}`, máx. 500) | Inscrito en ese curso | 201 |
-| GET    | `/preguntas/pendientes` | INSTRUCTOR (solo las de sus cursos) o ADMINISTRADOR (todas) | 200 |
+| GET    | `/preguntas/pendientes` | INSTRUCTOR (solo las de sus cursos) o ADMINISTRADOR (todas). Primero las de autores Plan Pro | 200 |
 | PUT    | `/preguntas/{id}/respuesta` (body `{"respuesta": "..."}`) | El INSTRUCTOR de ese curso o ADMINISTRADOR | 200 |
 | DELETE | `/preguntas/{id}` | El autor o ADMINISTRADOR | 204 |
 
-Respuesta: `{id, cursoId, cursoTitulo, usuarioId, autorNombre, texto, respuesta, respondidaPor, fechaPregunta, fechaRespuesta}`.
+Respuesta: `{id, cursoId, cursoTitulo, usuarioId, autorNombre, texto, respuesta, respondidaPor, fechaPregunta, fechaRespuesta, autorPlanPro}`.
 `respuesta`, `respondidaPor` y `fechaRespuesta` vienen en `null` mientras nadie responda.
+
+**Respuesta prioritaria (Plan Pro):** al crear una pregunta se guarda en `autorPlanPro` si el autor tenía Plan Pro en
+ese momento (las preguntas antiguas quedan en `false`). `GET /preguntas/pendientes` entrega primero las de autores
+Plan Pro y después el resto; dentro de cada grupo, de la más antigua a la más nueva (para que ninguna quede esperando).
+`GET /cursos/{cursoId}/preguntas` sigue de la más nueva a la más antigua, e incluye `autorPlanPro`.
 Si alguien no inscrito pregunta: `403 "Debes inscribirte en el curso para hacer preguntas"`.
 
 ### Comunicación con `usuarios` y `cursos`

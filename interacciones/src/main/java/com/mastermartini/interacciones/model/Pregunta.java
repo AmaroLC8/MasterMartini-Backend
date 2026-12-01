@@ -51,6 +51,9 @@ public class Pregunta {
     // null hasta que respondan.
     private LocalDateTime fechaRespuesta;
 
+    // Si el autor tenía Plan Pro al preguntar (respuesta prioritaria). Nullable: las preguntas antiguas quedan en null = false.
+    private Boolean autorPlanPro;
+
     // Constructor vacío obligatorio para que Hibernate pueda crear el objeto al leer de MySQL.
     public Pregunta() {
     }
@@ -96,4 +99,8 @@ public class Pregunta {
 
     public LocalDateTime getFechaRespuesta() { return fechaRespuesta; }
     public void setFechaRespuesta(LocalDateTime fechaRespuesta) { this.fechaRespuesta = fechaRespuesta; }
+
+    // null se trata como false.
+    public boolean isAutorPlanPro() { return Boolean.TRUE.equals(autorPlanPro); }
+    public void setAutorPlanPro(Boolean autorPlanPro) { this.autorPlanPro = autorPlanPro; }
 }

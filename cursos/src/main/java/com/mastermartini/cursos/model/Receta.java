@@ -71,6 +71,9 @@ public class Receta {
     // Imagen de la receta en Cloudinary (puede ser null).
     private String imagenUrl;
 
+    // Receta exclusiva del Plan Pro; Boolean nullable para que ddl-auto=update agregue la columna en bases existentes.
+    private Boolean soloPlanPro;
+
     // Constructor vacío que necesita Hibernate.
     public Receta() {
     }
@@ -133,4 +136,8 @@ public class Receta {
 
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
+
+    // null se trata como false (receta libre).
+    public boolean isSoloPlanPro() { return Boolean.TRUE.equals(soloPlanPro); }
+    public void setSoloPlanPro(Boolean soloPlanPro) { this.soloPlanPro = soloPlanPro; }
 }

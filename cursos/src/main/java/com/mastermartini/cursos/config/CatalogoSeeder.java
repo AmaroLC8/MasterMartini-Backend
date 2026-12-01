@@ -11,6 +11,7 @@ import java.util.List;
 
 // Carga las 10 recetas y los 18 productos de la app (CursoRepository.kt y ProductoRepository.kt) si sus tablas están vacías.
 // Se insertan en el mismo orden de la app, así MySQL les da los mismos ids (1..10 y 1..18) en una tabla nueva.
+// Además, en cada arranque completa soloPlanPro de las recetas que aún no lo tienen (ver marcarRecetasPlanPro).
 // @Component: Spring crea la clase; al ser CommandLineRunner, ejecuta run() una vez al arrancar.
 @Component
 public class CatalogoSeeder implements CommandLineRunner {
@@ -41,6 +42,10 @@ public class CatalogoSeeder implements CommandLineRunner {
     private static final String URL_IMG_PROD_CREMAS_OTROS =
             "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741036/D_NQ_NP_811160-MLA116053218117_082026-O.webp";
 
+    // Recetas exclusivas del Plan Pro (las 3 más exigentes): 1 Curva de Templado (Avanzada),
+    // 3 Laminado de Masa de Hoja (Avanzada) y 6 Ganache y Relleno para Macarons (Media).
+    private static final List<Long> RECETAS_PLAN_PRO = List.of(1L, 3L, 6L);
+
     private final RecetaRepository recetaRepository;
     private final ProductoRepository productoRepository;
 
@@ -60,6 +65,13 @@ public class CatalogoSeeder implements CommandLineRunner {
         if (productoRepository.count() == 0) {
             productoRepository.saveAll(productos());
         }
+        marcarRecetasPlanPro();
+    }
+
+    // Solo toca las recetas con soloPlanPro null (nuevas o de bases antiguas): es idempotente y respeta lo que edite el admin.
+    private void marcarRecetasPlanPro() {
+        recetaRepository.marcarExclusivasSinValor(RECETAS_PLAN_PRO);
+        recetaRepository.marcarLibresSinValor();
     }
 
     // Las 10 recetas de CursoRepository.kt, en orden (id 1 a 10).

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 
 // Lógica de negocio de las preguntas al instructor: ver, preguntar, ver pendientes, responder y borrar.
@@ -70,10 +71,12 @@ public class PreguntaService {
                 req.texto().trim(),
                 LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
         );
+        nueva.setAutorPlanPro(autor.planPro()); // Para darle prioridad en las pendientes
         return PreguntaResponse.desdeEntidad(preguntaRepository.save(nueva));
     }
 
-    // Lista las preguntas sin respuesta, de la más antigua a la más nueva.
+    // Lista las preguntas sin respuesta: primero las de autores Plan Pro y después el resto,
+    // y dentro de cada grupo de la más antigua a la más nueva (el repositorio ya las entrega por fecha ascendente).
     // ADMINISTRADOR: todas. INSTRUCTOR: solo las de los cursos donde él es el instructor. Otro rol: 403.
     @Transactional(readOnly = true)
     public List<PreguntaResponse> listarPendientes(Long solicitanteId) {
@@ -94,7 +97,11 @@ public class PreguntaService {
         } else {
             throw new ApiException(HttpStatus.FORBIDDEN, SIN_PERMISO);
         }
-        return pendientes.stream().map(PreguntaResponse::desdeEntidad).toList();
+        // sorted es estable: al ordenar solo por Plan Pro (true primero) se mantiene el orden por fecha.
+        return pendientes.stream()
+                .sorted(Comparator.comparing(Pregunta::isAutorPlanPro).reversed())
+                .map(PreguntaResponse::desdeEntidad)
+                .toList();
     }
 
     // Responde una pregunta; solo el INSTRUCTOR de ese curso o un ADMINISTRADOR.

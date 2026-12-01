@@ -60,8 +60,24 @@ public class UsuariosClient {
         }
     }
 
+    // true si el usuario puede ver recetas del Plan Pro: tiene Plan Pro o es ADMINISTRADOR o INSTRUCTOR.
+    // Si usuarios no responde o el usuario no existe, se trata como sin Plan Pro (sin cortar la respuesta).
+    public boolean tieneAccesoPlanPro(Long idUsuario) {
+        try {
+            UsuarioRemoto usuario = restClient.get()
+                    .uri("/api/usuarios/{id}", idUsuario)
+                    .header("X-Usuario-Id", String.valueOf(idUsuario))
+                    .retrieve()
+                    .body(UsuarioRemoto.class);
+            return usuario != null && (usuario.planPro()
+                    || "ADMINISTRADOR".equals(usuario.rol()) || "INSTRUCTOR".equals(usuario.rol()));
+        } catch (RestClientException ex) {
+            return false; // Apagado, 4xx o 5xx: se responde como sin Plan Pro
+        }
+    }
+
     // Solo los datos que cursos necesita de la respuesta de usuarios.
     // @JsonIgnoreProperties(ignoreUnknown = true): ignora los demás campos del JSON (nombre, correo, rut...).
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record UsuarioRemoto(Long id, String rol) {}
+    public record UsuarioRemoto(Long id, String rol, boolean planPro) {}
 }

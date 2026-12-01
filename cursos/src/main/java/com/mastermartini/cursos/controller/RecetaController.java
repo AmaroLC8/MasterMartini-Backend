@@ -25,15 +25,19 @@ public class RecetaController {
     }
 
     // Lista todas las recetas (público). @GetMapping: atiende GET.
+    // @RequestHeader(required = false): X-Usuario-Id es opcional; sin él se responde como anónimo.
     @GetMapping
-    public ResponseEntity<List<RecetaResponse>> listar() {
-        return ResponseEntity.ok(recetaService.listar());
+    public ResponseEntity<List<RecetaResponse>> listar(
+            @RequestHeader(value = "X-Usuario-Id", required = false) Long solicitanteId) {
+        return ResponseEntity.ok(recetaService.listar(solicitanteId));
     }
 
     // Devuelve una receta (público, 404 si no existe). @PathVariable: toma {id} de la URL.
     @GetMapping("/{id}")
-    public ResponseEntity<RecetaResponse> obtenerPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(recetaService.obtenerPorId(id));
+    public ResponseEntity<RecetaResponse> obtenerPorId(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Usuario-Id", required = false) Long solicitanteId) {
+        return ResponseEntity.ok(recetaService.obtenerPorId(id, solicitanteId));
     }
 
     // Crea una receta (solo ADMINISTRADOR) y responde 201.

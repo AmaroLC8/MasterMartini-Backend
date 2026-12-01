@@ -18,7 +18,7 @@ import java.util.List;
 
 // Filtro de seguridad que se ejecuta en TODAS las peticiones antes de reenviarlas a un microservicio:
 // 1) Borra los headers X-Usuario-Id y X-Usuario-Rol que mande el cliente (así nadie se hace pasar por otro).
-// 2) Si la ruta es pública, la deja pasar sin token.
+// 2) Si la ruta es pública, la deja pasar sin token; si trae un token válido, igual agrega el usuario.
 // 3) Si no, exige "Authorization: Bearer <token>", lo valida y agrega X-Usuario-Id y X-Usuario-Rol.
 // Los microservicios siguen leyendo X-Usuario-Id como antes, pero ahora solo el gateway puede ponerlo.
 // @Component: registra el filtro en Spring; al ser GlobalFilter, el gateway lo aplica a todas las rutas.
@@ -60,37 +60,43 @@ public class AutenticacionFilter implements GlobalFilter, Ordered {
                 })
                 .build();
 
-        // 2) Ruta pública: se reenvía tal cual (ya sin los headers falsos).
+        // 2) Ruta pública: con token válido se agrega el usuario; sin token o con uno inválido sigue como anónimo.
+        Claims claims = leerToken(peticion);
         if (esPublica(peticion)) {
-            return chain.filter(exchange.mutate().request(peticion).build());
+            ServerHttpRequest publica = claims != null ? agregarUsuario(peticion, claims) : peticion;
+            return chain.filter(exchange.mutate().request(publica).build());
         }
 
-        // 3) Ruta protegida: se necesita el token.
-        String authorization = peticion.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (authorization == null || !authorization.startsWith(PREFIJO_BEARER)) {
-            return Mono.error(new ApiException(HttpStatus.UNAUTHORIZED, SESION_INVALIDA));
-        }
-
-        Claims claims;
-        try {
-            claims = jwtService.validar(authorization.substring(PREFIJO_BEARER.length()).trim());
-        } catch (JwtException | IllegalArgumentException ex) {
-            // Firma incorrecta (token alterado), token vencido o texto que no es un JWT.
-            return Mono.error(new ApiException(HttpStatus.UNAUTHORIZED, SESION_INVALIDA));
-        }
-
-        String usuarioId = claims.getSubject();
-        String rol = claims.get("rol", String.class);
-        if (usuarioId == null || rol == null) {
+        // 3) Ruta protegida: sin un token válido se responde 401.
+        if (claims == null) {
             return Mono.error(new ApiException(HttpStatus.UNAUTHORIZED, SESION_INVALIDA));
         }
 
         // Token válido: se agrega quién es el usuario y se reenvía al microservicio.
-        ServerHttpRequest conUsuario = peticion.mutate()
-                .header(HEADER_USUARIO_ID, usuarioId)
-                .header(HEADER_USUARIO_ROL, rol)
+        return chain.filter(exchange.mutate().request(agregarUsuario(peticion, claims)).build());
+    }
+
+    // Lee y valida "Authorization: Bearer <token>"; devuelve null si falta, es inválido o no trae id y rol.
+    private Claims leerToken(ServerHttpRequest peticion) {
+        String authorization = peticion.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization == null || !authorization.startsWith(PREFIJO_BEARER)) {
+            return null;
+        }
+        try {
+            Claims claims = jwtService.validar(authorization.substring(PREFIJO_BEARER.length()).trim());
+            return claims.getSubject() != null && claims.get("rol", String.class) != null ? claims : null;
+        } catch (JwtException | IllegalArgumentException ex) {
+            // Firma incorrecta (token alterado), token vencido o texto que no es un JWT.
+            return null;
+        }
+    }
+
+    // Copia la petición agregando X-Usuario-Id y X-Usuario-Rol sacados del token.
+    private ServerHttpRequest agregarUsuario(ServerHttpRequest peticion, Claims claims) {
+        return peticion.mutate()
+                .header(HEADER_USUARIO_ID, claims.getSubject())
+                .header(HEADER_USUARIO_ROL, claims.get("rol", String.class))
                 .build();
-        return chain.filter(exchange.mutate().request(conUsuario).build());
     }
 
     // Indica si la petición se puede hacer sin token.

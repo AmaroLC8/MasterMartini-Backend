@@ -27,17 +27,32 @@ public class RecetaService {
         this.usuariosClient = usuariosClient;
     }
 
-    // Lista todas las recetas ordenadas por id.
+    // Lista todas las recetas ordenadas por id; las del Plan Pro van bloqueadas si quien pide no tiene acceso.
     // @Transactional(readOnly = true): transacción de solo lectura, para poder leer las listas LAZY al armar el DTO.
     @Transactional(readOnly = true)
-    public List<RecetaResponse> listar() {
-        return recetaRepository.findAll(Sort.by("id")).stream().map(RecetaResponse::desdeEntidad).toList();
+    public List<RecetaResponse> listar(Long solicitanteId) {
+        boolean acceso = tieneAccesoPlanPro(solicitanteId);
+        return recetaRepository.findAll(Sort.by("id")).stream().map(r -> aRespuesta(r, acceso)).toList();
     }
 
-    // Devuelve una receta o 404 si no existe.
+    // Devuelve una receta o 404 si no existe (bloqueada si es del Plan Pro y quien pide no tiene acceso).
     @Transactional(readOnly = true)
-    public RecetaResponse obtenerPorId(Long id) {
-        return RecetaResponse.desdeEntidad(buscarReceta(id));
+    public RecetaResponse obtenerPorId(Long id, Long solicitanteId) {
+        Receta receta = buscarReceta(id);
+        // Solo se consulta a usuarios si la receta es exclusiva.
+        return aRespuesta(receta, !receta.isSoloPlanPro() || tieneAccesoPlanPro(solicitanteId));
+    }
+
+    // Respuesta completa, o bloqueada si la receta es exclusiva y no hay acceso.
+    private RecetaResponse aRespuesta(Receta receta, boolean acceso) {
+        return receta.isSoloPlanPro() && !acceso
+                ? RecetaResponse.bloqueadaDesdeEntidad(receta)
+                : RecetaResponse.desdeEntidad(receta);
+    }
+
+    // Anónimo (sin X-Usuario-Id) = sin acceso; si no, se consulta a usuarios.
+    private boolean tieneAccesoPlanPro(Long solicitanteId) {
+        return solicitanteId != null && usuariosClient.tieneAccesoPlanPro(solicitanteId);
     }
 
     // Crea una receta (solo ADMINISTRADOR).
@@ -48,6 +63,7 @@ public class RecetaService {
         Receta nueva = new Receta(req.titulo(), req.insumo(), req.chef(), req.duracion(), req.pasos(),
                 req.categoria(), req.descripcion(), req.ingredientes(), req.rendimiento(),
                 req.dificultad(), req.esVegano(), req.videoUrl(), req.imagenUrl());
+        nueva.setSoloPlanPro(Boolean.TRUE.equals(req.soloPlanPro())); // Si no viene, queda en false
         return RecetaResponse.desdeEntidad(recetaRepository.save(nueva));
     }
 
@@ -66,6 +82,9 @@ public class RecetaService {
         receta.setDificultad(req.dificultad());
         receta.setEsVegano(req.esVegano());
         receta.setVideoUrl(req.videoUrl());
+        if (req.soloPlanPro() != null) {
+            receta.setSoloPlanPro(req.soloPlanPro()); // Si no viene, se mantiene el valor actual
+        }
         receta.setImagenUrl(req.imagenUrl());
         // Las listas se vacían y se vuelven a llenar (la misma lista, como pide Hibernate).
         receta.getPasos().clear();
