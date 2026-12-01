@@ -263,10 +263,10 @@ entorno `USUARIOS_URL` (igual que `DB_PASSWORD`, en IntelliJ o en la terminal).
 ### Cursos iniciales
 
 Al iniciar por primera vez se cargan los 6 cursos de la app (3 básicos gratis y 3 del Plan Pro), todos a nombre
-del instructor `instructor@example.com` (`instructorId` = 2). Los videos (`videoResumenUrl` y `videoUrl`)
-quedan en `null` hasta que se suban a AWS S3. Se guardan en la tabla nueva `capacitaciones` (junto con
-`modulos`, `lecciones`, `capacitacion_logros` y `capacitacion_incluye`); la tabla antigua `cursos`
-ya no se usa y se puede borrar.
+del instructor `instructor@example.com` (`instructorId` = 2). Cada curso incluye un `videoResumenUrl` de Cloudinary
+(y en bases existentes con `videoResumenUrl` en `null` o vacío, `DataSeeder` los completa al arrancar sin pisar ediciones
+posteriores). Se guardan en la tabla nueva `capacitaciones` (junto con `modulos`, `lecciones`, `capacitacion_logros`
+y `capacitacion_incluye`); la tabla antigua `cursos` ya no se usa y se puede borrar.
 
 ### Recetas y productos
 
