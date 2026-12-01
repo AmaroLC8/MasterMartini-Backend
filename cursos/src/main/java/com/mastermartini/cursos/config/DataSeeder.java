@@ -8,11 +8,13 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 // Carga los 6 cursos iniciales en la tabla "capacitaciones" si está vacía.
 // Los textos son EXACTAMENTE los de la app (CapacitacionRepository.kt): 3 básicos gratis y 3 del Plan Pro.
 // Todos quedan a nombre del usuario instructor@example.com (id 2 en el microservicio usuarios).
-// Los videos (videoResumenUrl y videoUrl de cada lección) quedan en null: después se pondrán los links de AWS S3.
+// Cada curso recibe un video resumen en Cloudinary (si ya existen filas en BD con videoResumenUrl null/vacío,
+// se completan de forma idempotente sin pisar cambios hechos por instructores o administradores).
 // @Component: registra la clase en Spring para que la cree e inyecte sus dependencias.
 // Al implementar CommandLineRunner, Spring ejecuta el método run() una vez, apenas arranca la aplicación.
 @Component
@@ -20,6 +22,29 @@ public class DataSeeder implements CommandLineRunner {
 
     // Id del usuario instructor@example.com en el microservicio usuarios.
     private static final Long INSTRUCTOR_ID = 2L;
+
+    // URLs de video en Cloudinary (mismas fuentes verificadas que usa CatalogoSeeder).
+    private static final String URL_VIDEO_MASTERCLASS =
+            "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4";
+    private static final String URL_VIDEO_ARROZ_CON_LECHE =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4";
+    private static final String URL_VIDEO_FETUCCINI_SETAS =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782172/video2.mp4";
+    private static final String URL_VIDEO_HELADO_BERRIES =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782184/video3.mp4";
+    private static final String URL_VIDEO_TORTA_CHOCOLATE_AVELLANA =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4";
+    private static final String URL_VIDEO_HELADO_AVELLANA =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782189/video5.mp4";
+
+    private static final Map<String, String> VIDEOS_RESUMEN_POR_CURSO = Map.of(
+            "Chocolatería desde cero: templado y bombones", URL_VIDEO_TORTA_CHOCOLATE_AVELLANA,
+            "Masas dulces: brioche y pan de leche", URL_VIDEO_MASTERCLASS,
+            "Decoración de tortas con crema batida", URL_VIDEO_ARROZ_CON_LECHE,
+            "Hojaldre y croissants de vitrina", URL_VIDEO_FETUCCINI_SETAS,
+            "Heladería vegana: sorbetes sin leche", URL_VIDEO_HELADO_BERRIES,
+            "Tortas mousse y entremets de vitrina", URL_VIDEO_HELADO_AVELLANA
+    );
 
     private final CursoRepository cursoRepository;
 
@@ -29,14 +54,22 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     // Inserta los 6 cursos, en orden, solo si la tabla está vacía (así no se duplican al reiniciar).
-    // Al guardar cada curso también se guardan sus módulos y lecciones, gracias a cascade = ALL.
+    // Además completa videoResumenUrl si algún curso semilla quedó con null/vacío en una BD previa.
     // @Override: indica que este método implementa el run() de CommandLineRunner.
     @Override
     public void run(String... args) {
-        if (cursoRepository.count() > 0) {
-            return;
+        if (cursoRepository.count() == 0) {
+            cursoRepository.saveAll(cursosIniciales());
         }
-        cursoRepository.saveAll(List.of(
+        completarVideosResumen();
+    }
+
+    private void completarVideosResumen() {
+        VIDEOS_RESUMEN_POR_CURSO.forEach(cursoRepository::asignarVideoResumenSiFalta);
+    }
+
+    private List<Curso> cursosIniciales() {
+        return List.of(
             // 1. Chocolatería desde cero: templado y bombones (Básico, gratis)
             new Curso(
                 "Chocolatería desde cero: templado y bombones",
@@ -44,7 +77,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Chocolatería", "Básico", true,
                 INSTRUCTOR_ID, "Chef Elena Quiroga",
                 "2 h 5 min", "Chocolate Ariba",
-                null, false,
+                URL_VIDEO_TORTA_CHOCOLATE_AVELLANA, false,
                 List.of(
                     "Templar chocolate sin termómetro usando el método de la tabla",
                     "Saber si el chocolate quedó bien templado con la prueba del papel",
@@ -91,7 +124,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Panadería", "Básico", true,
                 INSTRUCTOR_ID, "Maestro panadero Hugo Retamal",
                 "1 h 40 min", "Master Export Horneo",
-                null, false,
+                URL_VIDEO_MASTERCLASS, false,
                 List.of(
                     "Reconocer cuándo la masa está lista con la prueba de la ventana",
                     "Hacer fermentar la masa en casa, sin cámara de fermentación",
@@ -133,7 +166,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Decoración", "Básico", true,
                 INSTRUCTOR_ID, "Chef Paula Ibarra",
                 "1 h 45 min", "Bravo Crem",
-                null, false,
+                URL_VIDEO_ARROZ_CON_LECHE, false,
                 List.of(
                     "Batir Bravo Crem hasta el punto firme sin que se corte",
                     "Cubrir y alisar una torta de 22 cm con espátula",
@@ -178,7 +211,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Panadería", "Intermedio", false,
                 INSTRUCTOR_ID, "Chef Tomás Riquelme",
                 "2 h 20 min", "Gran Master Hoja",
-                null, false,
+                URL_VIDEO_FETUCCINI_SETAS, false,
                 List.of(
                     "Laminar masa de hoja con 3 vueltas dobles sin que se rompa",
                     "Cortar y enrollar croissants de 60 g, todos del mismo tamaño",
@@ -224,7 +257,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Heladería", "Intermedio", false,
                 INSTRUCTOR_ID, "Chef Carmen Sepúlveda",
                 "1 h 50 min", "Ariba Zero Latto",
-                null, true,
+                URL_VIDEO_HELADO_BERRIES, true,
                 List.of(
                     "Preparar sorbete vegano de chocolate amargo con Ariba Zero Latto",
                     "Hacer sorbete cremoso sin máquina, revolviendo cada 30 minutos",
@@ -269,7 +302,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Pastelería", "Avanzado", false,
                 INSTRUCTOR_ID, "Chef Andrés Molina",
                 "2 h 40 min", "Decor Up",
-                null, false,
+                URL_VIDEO_HELADO_AVELLANA, false,
                 List.of(
                     "Armar una torta mousse de 3 capas al revés, en molde con acetato",
                     "Preparar una mousse firme con Decor Up que se corte limpia",
@@ -312,7 +345,7 @@ public class DataSeeder implements CommandLineRunner {
                     ))
                 )
             )
-        ));
+        );
     }
 
     // Atajo para crear una lección sin video (videoUrl = null por ahora).
