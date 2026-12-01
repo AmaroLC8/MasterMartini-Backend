@@ -5,10 +5,6 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el archivo .env}
-    ports:
-      # Se expone en 3307 en tu PC para no chocar con XAMPP/MySQL local (3306).
-      # Dentro de la red de Docker los microservicios usan mysql:3306.
-      - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -31,8 +27,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en el archivo .env}
       JAVA_OPTS: "-Xmx256m -Xms128m"
-    ports:
-      - "9091:9091"
 
   cursos:
     build: ./cursos
@@ -49,8 +43,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       USUARIOS_URL: http://usuarios:9091
       JAVA_OPTS: "-Xmx256m -Xms128m"
-    ports:
-      - "9092:9092"
 
   interacciones:
     build: ./interacciones
@@ -70,8 +62,6 @@ services:
       USUARIOS_URL: http://usuarios:9091
       CURSOS_URL: http://cursos:9092
       JAVA_OPTS: "-Xmx256m -Xms128m"
-    ports:
-      - "9093:9093"
 
   gateway:
     build: ./gateway
