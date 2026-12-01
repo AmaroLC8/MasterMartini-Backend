@@ -28,18 +28,18 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
-    // Registra un nuevo usuario cliente y retorna sus datos con estado 201 CREATED.
+    // Registra un nuevo usuario cliente y retorna sus datos y su token con estado 201 CREATED.
     // @PostMapping: atiende peticiones POST en la ruta indicada.
     // @Valid: valida el cuerpo con las reglas del DTO (@NotBlank, @Email...); si falla responde 400.
     // @RequestBody: convierte el JSON recibido en el objeto RegistroRequest.
     @PostMapping("/registro")
-    public ResponseEntity<UsuarioResponse> registrar(@Valid @RequestBody RegistroRequest req) {
+    public ResponseEntity<SesionResponse> registrar(@Valid @RequestBody RegistroRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.registrar(req));
     }
 
-    // Autentica un usuario por correo o RUT y retorna sus datos con estado 200 OK.
+    // Autentica un usuario por correo o RUT y retorna sus datos y su token con estado 200 OK.
     @PostMapping("/login")
-    public ResponseEntity<UsuarioResponse> login(@Valid @RequestBody LoginRequest req) {
+    public ResponseEntity<SesionResponse> login(@Valid @RequestBody LoginRequest req) {
         return ResponseEntity.ok(usuarioService.login(req));
     }
 

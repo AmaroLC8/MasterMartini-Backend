@@ -1,5 +1,6 @@
 package com.mastermartini.usuarios.service;
 
+import com.mastermartini.usuarios.config.JwtService;
 import com.mastermartini.usuarios.dto.*;
 import com.mastermartini.usuarios.exception.ApiException;
 import com.mastermartini.usuarios.model.Rol;
@@ -32,15 +33,18 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
-    // Spring entrega el repositorio y el codificador de contraseñas por el constructor (inyección de dependencias).
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    // Spring entrega el repositorio, el codificador de contraseñas y el generador de tokens por el constructor.
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     // Registra un nuevo usuario con rol CLIENTE y sin Plan Pro; responde 409 si el correo o el RUT ya existen.
-    public UsuarioResponse registrar(RegistroRequest req) {
+    // Devuelve también el token, porque la app deja la sesión iniciada después de registrarse.
+    public SesionResponse registrar(RegistroRequest req) {
         String correo = normalizarCorreo(req.correo());
         String rut = normalizarRut(req.rut());
 
@@ -62,12 +66,12 @@ public class UsuarioService {
                 false
         );
         Usuario guardado = usuarioRepository.save(nuevo);
-        return UsuarioResponse.desdeEntidad(guardado);
+        return crearSesion(guardado);
     }
 
-    // Autentica con correo o RUT y contraseña; responde 401 con el mismo mensaje si falla cualquiera de los dos,
-    // para no revelar si el usuario existe.
-    public UsuarioResponse login(LoginRequest req) {
+    // Autentica con correo o RUT y contraseña y devuelve los datos con el token JWT.
+    // Responde 401 con el mismo mensaje si falla cualquiera de los dos, para no revelar si el usuario existe.
+    public SesionResponse login(LoginRequest req) {
         // Primero se busca como correo y, si no aparece, como RUT.
         Usuario usuario = usuarioRepository.findByCorreo(normalizarCorreo(req.usuario()))
                 .or(() -> usuarioRepository.findByRut(normalizarRut(req.usuario())))
@@ -80,7 +84,13 @@ public class UsuarioService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "RUT/correo o contraseña incorrectos");
         }
 
-        return UsuarioResponse.desdeEntidad(usuario);
+        return crearSesion(usuario);
+    }
+
+    // Genera el token del usuario y lo agrega a sus datos.
+    private SesionResponse crearSesion(Usuario usuario) {
+        String token = jwtService.generarToken(usuario.getId(), usuario.getRol());
+        return SesionResponse.desdeEntidad(usuario, token);
     }
 
     // Genera y registra un código de recuperación de 6 dígitos si el correo existe; no requiere autenticación.

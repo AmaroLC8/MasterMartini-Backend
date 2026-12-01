@@ -1,13 +1,54 @@
 # Master Martini – Backend
 
-Backend de la app Android **Master Martini**, formado por 3 microservicios Spring Boot independientes.
-Cada uno tiene su propia base de datos MySQL, que se crea sola al iniciar (`createDatabaseIfNotExist=true`).
+Backend de la app Android **Master Martini**, formado por 3 microservicios Spring Boot independientes
+y un **API Gateway** que es la única puerta de entrada.
+Cada microservicio tiene su propia base de datos MySQL, que se crea sola al iniciar (`createDatabaseIfNotExist=true`).
 
-| Microservicio   | Puerto | Base de datos   | Qué hace |
+| Módulo          | Puerto | Base de datos   | Qué hace |
 |-----------------|--------|-----------------|----------|
-| `usuarios`      | 9091   | `usuarios`      | Registro, login, recuperación de contraseña, perfiles, roles y Plan Pro |
+| `gateway`       | 8080   | —               | Recibe todas las peticiones, valida el token JWT y las reenvía al microservicio que corresponde |
+| `usuarios`      | 9091   | `usuarios`      | Registro, login (entrega el token), recuperación de contraseña, perfiles, roles y Plan Pro |
 | `cursos`        | 9092   | `cursos`        | Catálogo de capacitaciones, recetas y productos |
 | `interacciones` | 9093   | `interacciones` | Inscripciones a cursos, progreso por lección y preguntas al instructor |
+
+## Arquitectura: gateway + JWT
+
+```
+App Android / Postman
+        │  Authorization: Bearer <token>
+        ▼
+  gateway :8080  ── valida el token y agrega X-Usuario-Id / X-Usuario-Rol
+        │
+        ├── /api/cursos/*/preguntas                         → interacciones :9093
+        ├── /api/usuarios/**                                → usuarios      :9091
+        ├── /api/cursos/**, /api/recetas/**, /api/productos/** → cursos     :9092
+        └── /api/inscripciones/**, /api/preguntas/**        → interacciones :9093
+```
+
+1. La app inicia sesión (`POST /api/usuarios/login`) o se registra (`POST /api/usuarios/registro`):
+   `usuarios` responde los datos del usuario más el campo **`token`** (JWT firmado con HS256, dura 8 horas,
+   `subject` = id del usuario, claim `rol`).
+2. En cada petición protegida la app manda `Authorization: Bearer <token>`.
+3. El gateway (`security/AutenticacionFilter`):
+   - **Siempre borra** los headers `X-Usuario-Id` y `X-Usuario-Rol` que mande el cliente, así nadie puede hacerse pasar por otro.
+   - Deja pasar sin token las rutas públicas: `POST /api/usuarios/registro`, `/login`, `/recuperar` y `/restablecer`,
+     y cualquier `GET` de `/api/cursos/**`, `/api/recetas/**` y `/api/productos/**` (incluye `GET /api/cursos/{id}/preguntas`).
+   - En el resto valida la firma y el vencimiento del token y agrega `X-Usuario-Id` (id del usuario) y `X-Usuario-Rol`.
+4. Los microservicios no cambiaron: siguen leyendo `X-Usuario-Id` y revisando los permisos como antes.
+   Las llamadas internas entre ellos (`RestClient`) van directo, sin pasar por el gateway.
+
+Errores del gateway (mismo formato JSON que los microservicios):
+
+| Caso | Respuesta |
+|------|-----------|
+| Token ausente, inválido, alterado o vencido | `401 {"mensaje": "Sesión inválida o expirada, vuelve a iniciar sesión", "estado": 401}` |
+| Microservicio apagado | `503 {"mensaje": "El servicio de cursos no está disponible", "estado": 503}` |
+| Ruta que no existe | `404 {"mensaje": "Ruta no encontrada", "estado": 404}` |
+
+Los errores propios de cada microservicio (por ejemplo `403` por falta de permiso) llegan a la app sin cambios.
+
+En Docker solo el gateway (8080) quedará expuesto; en desarrollo los puertos 9091 a 9093 siguen abiertos,
+así que se pueden llamar directo (sin token, pasando `X-Usuario-Id` a mano) para depurar.
 
 App Android: https://github.com/AmaroLC8/MasterMartini
 
@@ -36,12 +77,37 @@ El usuario y la contraseña se leen de variables de entorno:
 
 Así nadie sube su contraseña al repositorio.
 
+## Configurar la clave JWT (`JWT_SECRET`)
+
+`usuarios` firma los tokens y `gateway` los valida, así que **los dos necesitan la variable `JWT_SECRET`
+con el mismo valor** (mínimo 32 caracteres). No tiene valor por defecto: si falta o es más corta,
+el módulo no arranca y muestra en consola
+`Falta la variable de entorno JWT_SECRET o tiene menos de 32 caracteres...`.
+
+En IntelliJ: `Run → Edit Configurations…`, elegir `UsuariosApplication` y en **Environment variables** agregar
+(separado por `;` si ya está `DB_PASSWORD`):
+
+```
+JWT_SECRET=una-clave-larga-de-al-menos-32-caracteres-123
+```
+
+Repetir lo mismo, con el **mismo valor**, en `GatewayApplication`. `cursos` e `interacciones` no la necesitan.
+Desde PowerShell: `$env:JWT_SECRET="una-clave-larga-de-al-menos-32-caracteres-123"` antes de ejecutar `mvnw`.
+
+Los tests no necesitan la variable: usan una clave de prueba (`usuarios/src/test/resources/application.properties`
+y `GatewayApplicationTests`).
+
 ## Ejecutar
 
-Cada microservicio se ejecuta por separado (para usar la app completa, levantar los 3).
+Cada módulo se ejecuta por separado. Para usar la app completa, levantarlos en este orden:
 
-**Con IntelliJ:** abrir la carpeta del microservicio (`usuarios`, `cursos` o `interacciones`) y ejecutar
-la clase `UsuariosApplication`, `CursosApplication` o `InteraccionesApplication`.
+1. `usuarios` (9091)
+2. `cursos` (9092)
+3. `interacciones` (9093)
+4. `gateway` (8080)
+
+**Con IntelliJ:** abrir la carpeta del módulo y ejecutar la clase `UsuariosApplication`, `CursosApplication`,
+`InteraccionesApplication` o `GatewayApplication`.
 
 **Con la terminal:**
 
@@ -51,19 +117,35 @@ cd usuarios
 mvnw.cmd spring-boot:run      # Windows (cmd o PowerShell)
 ```
 
-Lo mismo dentro de `cursos` y `interacciones`.
+Lo mismo dentro de `cursos`, `interacciones` y `gateway`.
+
+Las direcciones de los microservicios que usa el gateway se configuran en `gateway/src/main/resources/application.properties`
+(por defecto `localhost`; se cambian con `USUARIOS_URL`, `CURSOS_URL` e `INTERACCIONES_URL`).
+
+## Probar con Postman (a través del gateway)
+
+Todas las pruebas se hacen contra **`http://localhost:8080`**:
+
+1. `POST http://localhost:8080/api/usuarios/login` con body JSON
+   `{"usuario": "admin@example.com", "password": "Demo1234"}` → copiar el valor de `"token"` de la respuesta.
+2. En la petición protegida, pestaña **Authorization** → Type **Bearer Token** → pegar el token.
+   (Postman manda el header `Authorization: Bearer <token>`.)
+3. Ejemplo: `DELETE http://localhost:8080/api/cursos/6` con el token del admin → `204`;
+   con el token de `cliente@example.com` → `403`; sin token → `401`.
+
+No hace falta poner `X-Usuario-Id`: el gateway lo agrega a partir del token (y borra el que venga del cliente).
 
 ## Endpoints de `usuarios` (puerto 9091)
 
-Ruta base: `http://localhost:9091/api/usuarios`
+Ruta base: `http://localhost:8080/api/usuarios` (por el gateway; directo: `http://localhost:9091/api/usuarios`)
 
-Los endpoints protegidos necesitan el header **`X-Usuario-Id`** con el id del usuario que hace la petición.
-Si falta o el usuario no tiene permiso, la respuesta es `403`.
+Los endpoints protegidos necesitan el token (`Authorization: Bearer <token>`); el gateway lo transforma en el
+header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); sin permiso: `403`.
 
 | Método | Ruta                 | Permiso | Respuesta OK |
 |--------|----------------------|---------|--------------|
-| POST   | `/registro`          | Público (queda como CLIENTE) | 201 |
-| POST   | `/login`             | Público (correo o RUT + contraseña) | 200 |
+| POST   | `/registro`          | Público (queda como CLIENTE). Devuelve el usuario + `token` (la app queda con la sesión iniciada) | 201 |
+| POST   | `/login`             | Público (correo o RUT + contraseña). Devuelve el usuario + `token` | 200 |
 | POST   | `/recuperar`         | Público | 200 |
 | POST   | `/restablecer`       | Público | 200 |
 | GET    | `/{id}`              | El propio usuario, VENTAS o ADMINISTRADOR | 200 |
@@ -90,7 +172,7 @@ Los errores de validación agregan `"campos"` con el mensaje de cada campo invá
 
 ## Endpoints de `cursos` (puerto 9092)
 
-Ruta base: `http://localhost:9092/api/cursos`
+Ruta base: `http://localhost:8080/api/cursos` (por el gateway; directo: `http://localhost:9092/api/cursos`)
 
 Cada curso trae sus módulos y lecciones (Curso → Módulos → Lecciones), con los mismos campos que el
 modelo `Capacitacion` de la app: `id`, `titulo`, `descripcion`, `categoria`, `nivel`, `esGratis`,
@@ -106,7 +188,7 @@ modelo `Capacitacion` de la app: `id`, `titulo`, `descripcion`, `categoria`, `ni
 | PUT    | `/{id}` | El INSTRUCTOR dueño del curso o un ADMINISTRADOR | 200 |
 | DELETE | `/{id}` | ADMINISTRADOR | 204 |
 
-POST, PUT y DELETE necesitan el header **`X-Usuario-Id`** (si falta: `403`).
+POST, PUT y DELETE necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`).
 
 Validaciones al crear o editar: `titulo`, `descripcion`, `instructor`, `duracionTotal` e `insumoPrincipal`
 son obligatorios; `categoria` debe ser `Chocolatería`, `Pastelería`, `Panadería`, `Heladería` o `Decoración`;
@@ -158,7 +240,7 @@ que antes estaban fijos en la app.
 | PUT    | `/api/productos/{id}` | ADMINISTRADOR | 200 |
 | DELETE | `/api/productos/{id}` | ADMINISTRADOR | 204 |
 
-POST, PUT y DELETE necesitan el header **`X-Usuario-Id`** y el microservicio `usuarios` encendido
+POST, PUT y DELETE necesitan el token (el gateway agrega **`X-Usuario-Id`**) y el microservicio `usuarios` encendido
 (mismo `UsuariosClient` que los cursos: `403` si no es administrador, `503` si `usuarios` está apagado).
 
 Los campos son los mismos de los modelos de la app:
@@ -179,11 +261,11 @@ la app (mismos ids, textos y URL de Cloudinary). Se guardan en las tablas `recet
 
 ## Endpoints de `interacciones` (puerto 9093)
 
-Ruta base: `http://localhost:9093/api`
+Ruta base: `http://localhost:8080/api` (por el gateway; directo: `http://localhost:9093/api`)
 
 ### Inscripciones y progreso
 
-Todos necesitan el header **`X-Usuario-Id`** (si falta: `403`).
+Todos necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`).
 
 | Método | Ruta | Permiso | Respuesta OK |
 |--------|------|---------|--------------|

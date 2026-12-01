@@ -6,7 +6,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 // Configuración del cifrado de contraseñas. Solo se usa el módulo "crypto" de Spring Security
-// (no hay login con sesiones ni tokens: los permisos se revisan con el header X-Usuario-Id).
+// (el token JWT lo crea JwtService y lo valida el gateway, que agrega el header X-Usuario-Id).
 // @Configuration: indica que la clase define objetos (beans) que Spring debe crear al iniciar.
 @Configuration
 public class SecurityConfig {
