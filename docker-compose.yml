@@ -1,0 +1,97 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mastermartini-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el archivo .env}
+    ports:
+      # Se expone en 3307 en tu PC para no chocar con XAMPP/MySQL local (3306).
+      # Dentro de la red de Docker los microservicios usan mysql:3306.
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  usuarios:
+    build: ./usuarios
+    container_name: mastermartini-usuarios
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/usuarios?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en el archivo .env}
+      JAVA_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "9091:9091"
+
+  cursos:
+    build: ./cursos
+    container_name: mastermartini-cursos
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      usuarios:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/cursos?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      USUARIOS_URL: http://usuarios:9091
+      JAVA_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "9092:9092"
+
+  interacciones:
+    build: ./interacciones
+    container_name: mastermartini-interacciones
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      usuarios:
+        condition: service_started
+      cursos:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/interacciones?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      USUARIOS_URL: http://usuarios:9091
+      CURSOS_URL: http://cursos:9092
+      JAVA_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "9093:9093"
+
+  gateway:
+    build: ./gateway
+    container_name: mastermartini-gateway
+    restart: unless-stopped
+    depends_on:
+      usuarios:
+        condition: service_started
+      cursos:
+        condition: service_started
+      interacciones:
+        condition: service_started
+    environment:
+      USUARIOS_URL: http://usuarios:9091
+      CURSOS_URL: http://cursos:9092
+      INTERACCIONES_URL: http://interacciones:9093
+      JWT_SECRET: ${JWT_SECRET}
+      JAVA_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "8088:8088"
+
+volumes:
+  mysql_data:
