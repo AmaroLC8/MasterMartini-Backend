@@ -6,7 +6,7 @@ Cada microservicio tiene su propia base de datos MySQL, que se crea sola al inic
 
 | Módulo          | Puerto | Base de datos   | Qué hace |
 |-----------------|--------|-----------------|----------|
-| `gateway`       | 8080   | —               | Recibe todas las peticiones, valida el token JWT y las reenvía al microservicio que corresponde |
+| `gateway`       | 8088   | —               | Recibe todas las peticiones, valida el token JWT y las reenvía al microservicio que corresponde |
 | `usuarios`      | 9091   | `usuarios`      | Registro, login (entrega el token), recuperación de contraseña, perfiles, roles y Plan Pro |
 | `cursos`        | 9092   | `cursos`        | Catálogo de capacitaciones, recetas y productos |
 | `interacciones` | 9093   | `interacciones` | Inscripciones a cursos, progreso por lección y preguntas al instructor |
@@ -17,7 +17,7 @@ Cada microservicio tiene su propia base de datos MySQL, que se crea sola al inic
 App Android / Postman
         │  Authorization: Bearer <token>
         ▼
-  gateway :8080  ── valida el token y agrega X-Usuario-Id / X-Usuario-Rol
+  gateway :8088  ── valida el token y agrega X-Usuario-Id / X-Usuario-Rol
         │
         ├── /api/cursos/*/preguntas                         → interacciones :9093
         ├── /api/usuarios/**                                → usuarios      :9091
@@ -47,7 +47,7 @@ Errores del gateway (mismo formato JSON que los microservicios):
 
 Los errores propios de cada microservicio (por ejemplo `403` por falta de permiso) llegan a la app sin cambios.
 
-En Docker solo el gateway (8080) quedará expuesto; en desarrollo los puertos 9091 a 9093 siguen abiertos,
+En Docker solo es necesario exponer el gateway (8088) hacia fuera; en desarrollo los puertos 9091 a 9093 siguen abiertos,
 así que se pueden llamar directo (sin token, pasando `X-Usuario-Id` a mano) para depurar.
 
 App Android: https://github.com/AmaroLC8/MasterMartini
@@ -104,7 +104,7 @@ Cada módulo se ejecuta por separado. Para usar la app completa, levantarlos en 
 1. `usuarios` (9091)
 2. `cursos` (9092)
 3. `interacciones` (9093)
-4. `gateway` (8080)
+4. `gateway` (8088)
 
 **Con IntelliJ:** abrir la carpeta del módulo y ejecutar la clase `UsuariosApplication`, `CursosApplication`,
 `InteraccionesApplication` o `GatewayApplication`.
@@ -122,22 +122,65 @@ Lo mismo dentro de `cursos`, `interacciones` y `gateway`.
 Las direcciones de los microservicios que usa el gateway se configuran en `gateway/src/main/resources/application.properties`
 (por defecto `localhost`; se cambian con `USUARIOS_URL`, `CURSOS_URL` e `INTERACCIONES_URL`).
 
+## Ejecutar con Docker (recomendado para todo el equipo)
+
+No hace falta configurar variables en IntelliJ ni VS Code, ni levantar MySQL aparte. Solo necesitas **Docker Desktop** abierto:
+
+1. Clonar el repositorio y entrar a la carpeta:
+   ```bash
+   git clone https://github.com/AmaroLC8/MasterMartini-Backend.git
+   cd MasterMartini-Backend
+   ```
+2. Crear tu archivo `.env` a partir de la plantilla (solo la primera vez):
+   ```bash
+   cp .env.example .env
+   ```
+   *(En PowerShell también funciona `copy .env.example .env`. Puedes editar `DB_PASSWORD` y `JWT_SECRET` si quieres; `JWT_SECRET` debe tener al menos 32 caracteres).*
+3. Levantar MySQL + los 3 microservicios + el gateway con un solo comando:
+   ```bash
+   docker compose up -d --build
+   ```
+4. Verificar que los 5 contenedores estén en estado `Up` (`mysql` en `healthy`):
+   ```bash
+   docker compose ps
+   ```
+
+Comandos útiles:
+- Ver logs en vivo: `docker compose logs -f gateway usuarios`
+- Detener todo (conserva la base de datos): `docker compose down`
+- Reconstruir tras bajar cambios nuevos (`git pull`): `docker compose up -d --build`
+
+> **Nota:** El contenedor de MySQL se expone en el puerto **`3307`** del host para no chocar si ya tienes XAMPP/MySQL local en `3306`. Dentro de Docker, los microservicios se conectan a `mysql:3306`.
+
+## Despliegue en AWS EC2
+
+El backend corre en **1 instancia EC2 (Ubuntu)** usando el mismo `docker-compose.yml`:
+
+- **Security Group de AWS:** puertos abiertos `22` (SSH) y **`8088`** (Gateway HTTP). Los puertos `9091`, `9092`, `9093` y `3306` no se exponen al público.
+- **URL para la app Android:** `http://<IP_PUBLICA_EC2>:8088` (en el emulador local usar `http://10.0.2.2:8088`).
+- **Actualizar el servidor tras un merge a `main`:**
+  ```bash
+  cd ~/MasterMartini-Backend
+  git pull
+  sudo docker compose up -d --build
+  ```
+
 ## Probar con Postman (a través del gateway)
 
-Todas las pruebas se hacen contra **`http://localhost:8080`**:
+Todas las pruebas se hacen contra **`http://localhost:8088`** (o `http://<IP_PUBLICA_EC2>:8088` en AWS):
 
-1. `POST http://localhost:8080/api/usuarios/login` con body JSON
+1. `POST http://localhost:8088/api/usuarios/login` con body JSON
    `{"usuario": "admin@example.com", "password": "Demo1234"}` → copiar el valor de `"token"` de la respuesta.
 2. En la petición protegida, pestaña **Authorization** → Type **Bearer Token** → pegar el token.
    (Postman manda el header `Authorization: Bearer <token>`.)
-3. Ejemplo: `DELETE http://localhost:8080/api/cursos/6` con el token del admin → `204`;
+3. Ejemplo: `DELETE http://localhost:8088/api/cursos/6` con el token del admin → `204`;
    con el token de `cliente@example.com` → `403`; sin token → `401`.
 
 No hace falta poner `X-Usuario-Id`: el gateway lo agrega a partir del token (y borra el que venga del cliente).
 
 ## Endpoints de `usuarios` (puerto 9091)
 
-Ruta base: `http://localhost:8080/api/usuarios` (por el gateway; directo: `http://localhost:9091/api/usuarios`)
+Ruta base: `http://localhost:8088/api/usuarios` (por el gateway; directo: `http://localhost:9091/api/usuarios`)
 
 Los endpoints protegidos necesitan el token (`Authorization: Bearer <token>`); el gateway lo transforma en el
 header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); sin permiso: `403`.
@@ -172,7 +215,7 @@ Los errores de validación agregan `"campos"` con el mensaje de cada campo invá
 
 ## Endpoints de `cursos` (puerto 9092)
 
-Ruta base: `http://localhost:8080/api/cursos` (por el gateway; directo: `http://localhost:9092/api/cursos`)
+Ruta base: `http://localhost:8088/api/cursos` (por el gateway; directo: `http://localhost:9092/api/cursos`)
 
 Cada curso trae sus módulos y lecciones (Curso → Módulos → Lecciones), con los mismos campos que el
 modelo `Capacitacion` de la app: `id`, `titulo`, `descripcion`, `categoria`, `nivel`, `esGratis`,
@@ -261,7 +304,7 @@ la app (mismos ids, textos y URL de Cloudinary). Se guardan en las tablas `recet
 
 ## Endpoints de `interacciones` (puerto 9093)
 
-Ruta base: `http://localhost:8080/api` (por el gateway; directo: `http://localhost:9093/api`)
+Ruta base: `http://localhost:8088/api` (por el gateway; directo: `http://localhost:9093/api`)
 
 ### Inscripciones y progreso
 
