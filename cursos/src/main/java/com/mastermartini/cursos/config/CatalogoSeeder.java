@@ -46,6 +46,16 @@ public class CatalogoSeeder implements CommandLineRunner {
     // 3 Laminado de Masa de Hoja (Avanzada) y 6 Ganache y Relleno para Macarons (Media).
     private static final List<Long> RECETAS_PLAN_PRO = List.of(1L, 3L, 6L);
 
+    // Chef institucional y nombres antiguos a migrar sin pisar cambios hechos por el administrador.
+    private static final String CHEF_EQUIPO = "Equipo técnico Master Martini";
+    private static final List<String> CHEFS_ANTIGUOS = List.of(
+            "Chef Elena Rossi",
+            "Chef Ignacio Bravo Durán",
+            "Chef Lucía Fernández",
+            "Chef Roberto Valenzuela",
+            "Chef Master Martini"
+    );
+
     private final RecetaRepository recetaRepository;
     private final ProductoRepository productoRepository;
 
@@ -66,6 +76,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             productoRepository.saveAll(productos());
         }
         marcarRecetasPlanPro();
+        recetaRepository.actualizarChefsIniciales(CHEF_EQUIPO, CHEFS_ANTIGUOS);
     }
 
     // Solo toca las recetas con soloPlanPro null (nuevas o de bases antiguas): es idempotente y respeta lo que edite el admin.
@@ -81,7 +92,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Curva de Templado en Chocolatería",
                 "Chocolate Ariba",
-                "Chef Roberto Valenzuela",
+                CHEF_EQUIPO,
                 "15 min",
                 List.of(
                     "Pica el Chocolate Ariba amargo en trozos pequeños y parejos.",
@@ -109,7 +120,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Estabilización y Batido de Cremas",
                 "Bravo Crem",
-                "Chef Elena Rossi",
+                CHEF_EQUIPO,
                 "20 min",
                 List.of(
                     "Enfría la Bravo Crem en el refrigerador a 4 °C desde el día anterior.",
@@ -165,7 +176,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Torta Chocolate Avellana Caravella",
                 "Caravella Escamas Chocolate",
-                "Chef Master Martini",
+                CHEF_EQUIPO,
                 "35 min",
                 List.of(
                     "Divide el bizcochuelo de chocolate en 3 partes parejas.",
@@ -195,7 +206,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Helado Artesanal de Mix de Berries",
                 "Orasì Soia",
-                "Chef Ignacio Bravo Durán",
+                CHEF_EQUIPO,
                 "20 min",
                 List.of(
                     "Vierte 1 litro de base Orasì Soia en un jarro medidor.",
@@ -220,7 +231,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Ganache y Relleno para Macarons",
                 "Chocolate Ariba",
-                "Chef Lucía Fernández",
+                CHEF_EQUIPO,
                 "30 min",
                 List.of(
                     "Pica el Chocolate Ariba de leche en trozos pequeños.",
@@ -279,7 +290,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Arroz con Leche con Orasì Almendra",
                 "Orasì Bio Almendra",
-                "Chef Master Martini",
+                CHEF_EQUIPO,
                 "25 min",
                 List.of(
                     "En una cacerola, incorpora el arroz y el agua junto con la canela en rama y las cáscaras de naranja.",
@@ -308,7 +319,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Fetuccini en Salsa de Setas con Orasì Avena",
                 "Orasì Bio Avena",
-                "Chef Master Martini",
+                CHEF_EQUIPO,
                 "25 min",
                 List.of(
                     "En un sartén con aceite, agrega las setas y los aliños para saltear.",
@@ -337,7 +348,7 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Receta(
                 "Helado Artesanal de Avellana",
                 "Pasta de Avellana Master Martini",
-                "Chef Ignacio Bravo Durán",
+                CHEF_EQUIPO,
                 "20 min",
                 List.of(
                     "Añade 1 litro de base blanca y 100 g de pasta de avellana en un jarro.",

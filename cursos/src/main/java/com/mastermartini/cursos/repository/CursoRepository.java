@@ -11,10 +11,15 @@ import org.springframework.transaction.annotation.Transactional;
 // delete, count, etc., sin escribir SQL. Los filtros de categoría y gratis se aplican en CursoService.
 public interface CursoRepository extends JpaRepository<Curso, Long> {
 
-    // Completa videoResumenUrl en cursos semilla existentes que aún lo tengan vacío o null.
-    // Respeta cualquier URL ya editada por un instructor o administrador.
+    // Reemplaza videoResumenUrl si falta o si aún tiene el video semilla antiguo equivocado.
     @Modifying
     @Transactional
-    @Query("UPDATE Curso c SET c.videoResumenUrl = :url WHERE c.titulo = :titulo AND (c.videoResumenUrl IS NULL OR TRIM(c.videoResumenUrl) = '')")
-    int asignarVideoResumenSiFalta(@Param("titulo") String titulo, @Param("url") String url);
+    @Query("UPDATE Curso c SET c.videoResumenUrl = :url WHERE c.titulo = :titulo AND (c.videoResumenUrl IS NULL OR TRIM(c.videoResumenUrl) = '' OR c.videoResumenUrl = :urlAnterior)")
+    int asignarVideoResumenSiFaltaOAntiguo(@Param("titulo") String titulo, @Param("url") String url, @Param("urlAnterior") String urlAnterior);
+
+    // Completa videoUrl en lecciones semilla existentes que aún lo tengan vacío o null.
+    @Modifying
+    @Transactional
+    @Query("UPDATE Leccion l SET l.videoUrl = :url WHERE l.titulo = :titulo AND (l.videoUrl IS NULL OR TRIM(l.videoUrl) = '')")
+    int asignarVideoLeccionSiFalta(@Param("titulo") String titulo, @Param("url") String url);
 }

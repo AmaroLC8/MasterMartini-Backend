@@ -23,27 +23,71 @@ public class DataSeeder implements CommandLineRunner {
     // Id del usuario instructor@example.com en el microservicio usuarios.
     private static final Long INSTRUCTOR_ID = 2L;
 
-    // URLs de video en Cloudinary (mismas fuentes verificadas que usa CatalogoSeeder).
-    private static final String URL_VIDEO_MASTERCLASS =
-            "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4";
-    private static final String URL_VIDEO_ARROZ_CON_LECHE =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4";
-    private static final String URL_VIDEO_FETUCCINI_SETAS =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782172/video2.mp4";
+    // URLs de video en Cloudinary para cursos y lecciones.
+    private static final String URL_VIDEO_CHOCOLATE_OLLA =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249604/4458593-uhd_4096_2160_24fps.mp4";
+    private static final String URL_VIDEO_AMASADO =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249603/6481505-uhd_3840_2160_25fps.mp4";
+    private static final String URL_VIDEO_CREMA_CHANTILLY =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249601/DecorUp_Gold__Chantilly_con_15_Crema_de_Leche.mp4";
+    private static final String URL_VIDEO_CROISSANT =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249698/13944591_1920_1080_25fps.mp4";
     private static final String URL_VIDEO_HELADO_BERRIES =
             "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782184/video3.mp4";
     private static final String URL_VIDEO_TORTA_CHOCOLATE_AVELLANA =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4";
-    private static final String URL_VIDEO_HELADO_AVELLANA =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782189/video5.mp4";
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249602/Torta_Chocolate_Avellana___CARAVELLA_DECO.mp4";
+    private static final String URL_VIDEO_MASTER_MARTINI =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249603/Master_Martini_Chile.mp4";
 
-    private static final Map<String, String> VIDEOS_RESUMEN_POR_CURSO = Map.of(
-            "Chocolatería desde cero: templado y bombones", URL_VIDEO_TORTA_CHOCOLATE_AVELLANA,
-            "Masas dulces: brioche y pan de leche", URL_VIDEO_MASTERCLASS,
-            "Decoración de tortas con crema batida", URL_VIDEO_ARROZ_CON_LECHE,
-            "Hojaldre y croissants de vitrina", URL_VIDEO_FETUCCINI_SETAS,
-            "Heladería vegana: sorbetes sin leche", URL_VIDEO_HELADO_BERRIES,
-            "Tortas mousse y entremets de vitrina", URL_VIDEO_HELADO_AVELLANA
+    // Mapa curso -> [nuevaUrl, urlAntiguaEquivocada] para migrar bases existentes sin pisar cambios manuales.
+    private static final Map<String, String[]> VIDEOS_RESUMEN_POR_CURSO = Map.of(
+            "Chocolatería desde cero: templado y bombones", new String[]{
+                    URL_VIDEO_CHOCOLATE_OLLA,
+                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4"
+            },
+            "Masas dulces: brioche y pan de leche", new String[]{
+                    URL_VIDEO_AMASADO,
+                    "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4"
+            },
+            "Decoración de tortas con crema batida", new String[]{
+                    URL_VIDEO_CREMA_CHANTILLY,
+                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4"
+            },
+            "Hojaldre y croissants de vitrina", new String[]{
+                    URL_VIDEO_CROISSANT,
+                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782172/video2.mp4"
+            },
+            "Heladería vegana: sorbetes sin leche", new String[]{
+                    URL_VIDEO_HELADO_BERRIES,
+                    ""
+            },
+            "Tortas mousse y entremets de vitrina", new String[]{
+                    URL_VIDEO_TORTA_CHOCOLATE_AVELLANA,
+                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782189/video5.mp4"
+            }
+    );
+
+    // Videos por título de lección (al menos uno por módulo) para completar bases existentes.
+    private static final Map<String, String> VIDEOS_POR_LECCION = Map.ofEntries(
+            Map.entry("Derretir sin quemar", URL_VIDEO_CHOCOLATE_OLLA),
+            Map.entry("El método de la tabla", URL_VIDEO_CHOCOLATE_OLLA),
+            Map.entry("Rendimiento y costo de 1 kg", URL_VIDEO_MASTER_MARTINI),
+            Map.entry("Amasar a mano y la prueba de la ventana", URL_VIDEO_AMASADO),
+            Map.entry("Trenzas, bollos y moldes", URL_VIDEO_AMASADO),
+            Map.entry("Guardar y presentar el pan", URL_VIDEO_MASTER_MARTINI),
+            Map.entry("Batir hasta el punto firme", URL_VIDEO_CREMA_CHANTILLY),
+            Map.entry("Rosetas, conchitas y bordes", URL_VIDEO_CREMA_CHANTILLY),
+            Map.entry("Cubrir y alisar", URL_VIDEO_CREMA_CHANTILLY),
+            Map.entry("Vueltas simples y dobles", URL_VIDEO_AMASADO),
+            Map.entry("Cortar y enrollar", URL_VIDEO_CROISSANT),
+            Map.entry("Palmeras", URL_VIDEO_CROISSANT),
+            Map.entry("Cremoso sin leche: cómo se logra", URL_VIDEO_HELADO_BERRIES),
+            Map.entry("La base con Ariba Zero Latto", URL_VIDEO_CHOCOLATE_OLLA),
+            Map.entry("Sorbetes de fruta de temporada", URL_VIDEO_HELADO_BERRIES),
+            Map.entry("Las capas y el orden de armado", URL_VIDEO_TORTA_CHOCOLATE_AVELLANA),
+            Map.entry("Mousse con Decor Up", URL_VIDEO_CREMA_CHANTILLY),
+            Map.entry("Glaseado espejo", URL_VIDEO_TORTA_CHOCOLATE_AVELLANA),
+            Map.entry("10 tortas en una semana", URL_VIDEO_MASTER_MARTINI)
     );
 
     private final CursoRepository cursoRepository;
@@ -61,11 +105,14 @@ public class DataSeeder implements CommandLineRunner {
         if (cursoRepository.count() == 0) {
             cursoRepository.saveAll(cursosIniciales());
         }
-        completarVideosResumen();
+        completarVideos();
     }
 
-    private void completarVideosResumen() {
-        VIDEOS_RESUMEN_POR_CURSO.forEach(cursoRepository::asignarVideoResumenSiFalta);
+    // Actualiza videos de resumen y lecciones en bases existentes sin pisar cambios manuales.
+    private void completarVideos() {
+        VIDEOS_RESUMEN_POR_CURSO.forEach((titulo, urls) ->
+                cursoRepository.asignarVideoResumenSiFaltaOAntiguo(titulo, urls[0], urls[1]));
+        VIDEOS_POR_LECCION.forEach(cursoRepository::asignarVideoLeccionSiFalta);
     }
 
     private List<Curso> cursosIniciales() {
@@ -77,7 +124,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Chocolatería", "Básico", true,
                 INSTRUCTOR_ID, "Chef Elena Quiroga",
                 "2 h 5 min", "Chocolate Ariba",
-                URL_VIDEO_TORTA_CHOCOLATE_AVELLANA, false,
+                URL_VIDEO_CHOCOLATE_OLLA, false,
                 List.of(
                     "Templar chocolate sin termómetro usando el método de la tabla",
                     "Saber si el chocolate quedó bien templado con la prueba del papel",
@@ -124,7 +171,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Panadería", "Básico", true,
                 INSTRUCTOR_ID, "Maestro panadero Hugo Retamal",
                 "1 h 40 min", "Master Export Horneo",
-                URL_VIDEO_MASTERCLASS, false,
+                URL_VIDEO_AMASADO, false,
                 List.of(
                     "Reconocer cuándo la masa está lista con la prueba de la ventana",
                     "Hacer fermentar la masa en casa, sin cámara de fermentación",
@@ -166,7 +213,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Decoración", "Básico", true,
                 INSTRUCTOR_ID, "Chef Paula Ibarra",
                 "1 h 45 min", "Bravo Crem",
-                URL_VIDEO_ARROZ_CON_LECHE, false,
+                URL_VIDEO_CREMA_CHANTILLY, false,
                 List.of(
                     "Batir Bravo Crem hasta el punto firme sin que se corte",
                     "Cubrir y alisar una torta de 22 cm con espátula",
@@ -211,7 +258,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Panadería", "Intermedio", false,
                 INSTRUCTOR_ID, "Chef Tomás Riquelme",
                 "2 h 20 min", "Gran Master Hoja",
-                URL_VIDEO_FETUCCINI_SETAS, false,
+                URL_VIDEO_CROISSANT, false,
                 List.of(
                     "Laminar masa de hoja con 3 vueltas dobles sin que se rompa",
                     "Cortar y enrollar croissants de 60 g, todos del mismo tamaño",
@@ -302,7 +349,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Pastelería", "Avanzado", false,
                 INSTRUCTOR_ID, "Chef Andrés Molina",
                 "2 h 40 min", "Decor Up",
-                URL_VIDEO_HELADO_AVELLANA, false,
+                URL_VIDEO_TORTA_CHOCOLATE_AVELLANA, false,
                 List.of(
                     "Armar una torta mousse de 3 capas al revés, en molde con acetato",
                     "Preparar una mousse firme con Decor Up que se corte limpia",
@@ -348,8 +395,8 @@ public class DataSeeder implements CommandLineRunner {
         );
     }
 
-    // Atajo para crear una lección sin video (videoUrl = null por ahora).
+    // Crea una lección asignando su video desde el mapa si corresponde.
     private static Leccion leccion(String titulo, String descripcion, String duracion) {
-        return new Leccion(titulo, descripcion, duracion, null);
+        return new Leccion(titulo, descripcion, duracion, VIDEOS_POR_LECCION.get(titulo));
     }
 }
