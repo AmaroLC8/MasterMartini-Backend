@@ -1,5 +1,6 @@
 package com.mastermartini.usuarios.config;
 
+import com.mastermartini.usuarios.model.PlanProMotivo;
 import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 import com.mastermartini.usuarios.repository.UsuarioRepository;
@@ -33,7 +34,8 @@ public class DataSeeder implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // Inserta los 4 usuarios de prueba si la tabla está vacía y completa sus nombres de negocio si faltan.
+    // Inserta los 4 usuarios de prueba si la tabla está vacía, completa sus nombres de negocio si faltan
+    // y migra el Plan Pro antiguo. El cliente de prueba parte sin Plan Pro.
     @Override
     public void run(String... args) {
         if (usuarioRepository.count() == 0) {
@@ -54,6 +56,18 @@ public class DataSeeder implements CommandLineRunner {
             ));
         }
         completarNombresNegocioPrueba();
+        migrarPlanProAntiguo();
+    }
+
+    // Pasa los Plan Pro antiguos (plan_pro = true sin fecha) a 1 mes desde hoy por COMPRAS (idempotente).
+    private void migrarPlanProAntiguo() {
+        List<Usuario> antiguos = usuarioRepository.findByPlanProAntiguoTrueAndPlanProHastaIsNull();
+        antiguos.forEach(u -> {
+            u.setPlanProHasta(Usuario.hoyEnChile().plusMonths(1));
+            u.setPlanProMotivo(PlanProMotivo.COMPRAS);
+            u.setPlanProActivadoPor("Sistema");
+        });
+        usuarioRepository.saveAll(antiguos);
     }
 
     // Completa nombreNegocio en las 4 cuentas de prueba si está vacío (idempotente para BD existente).

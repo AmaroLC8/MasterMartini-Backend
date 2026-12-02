@@ -1,7 +1,9 @@
 package com.mastermartini.usuarios.model;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,8 +49,14 @@ public class Usuario {
     @Column(nullable = false)
     private Rol rol = Rol.CLIENTE;
 
-    @Column(nullable = false)
-    private boolean planPro = false;
+    @Column(name = "plan_pro", nullable = false) // Columna antigua true/false: solo sirve para migrar a planProHasta
+    private boolean planProAntiguo = false;
+
+    private LocalDate planProHasta; // Último día con Plan Pro (null = sin plan)
+    private String planProActivadoPor; // Nombre del vendedor que lo activó (nullable)
+
+    @Enumerated(EnumType.STRING) // Guarda "COMPRAS" o "PAGO" como texto
+    private PlanProMotivo planProMotivo; // Motivo de la activación (nullable)
 
     // Intereses de la encuesta guardados en tabla aparte.
     @ElementCollection(fetch = FetchType.EAGER)
@@ -81,7 +89,20 @@ public class Usuario {
         this.personasNegocio = personasNegocio;
         this.password = password;
         this.rol = rol;
-        this.planPro = planPro;
+        this.planProAntiguo = planPro; // Al arrancar, DataSeeder lo migra a planProHasta
+    }
+
+    // Zona horaria de Chile, para que "hoy" sea el mismo día que ve el usuario.
+    public static final ZoneId ZONA_CHILE = ZoneId.of("America/Santiago");
+
+    // Fecha de hoy en Chile.
+    public static LocalDate hoyEnChile() {
+        return LocalDate.now(ZONA_CHILE);
+    }
+
+    // true si tiene fecha de Plan Pro y aún no pasa (el último día cuenta como vigente).
+    public boolean tienePlanProVigente() {
+        return planProHasta != null && !planProHasta.isBefore(hoyEnChile());
     }
 
     // --- Getters y Setters ---
@@ -115,8 +136,17 @@ public class Usuario {
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
 
-    public boolean isPlanPro() { return planPro; }
-    public void setPlanPro(boolean planPro) { this.planPro = planPro; }
+    public boolean isPlanProAntiguo() { return planProAntiguo; }
+    public void setPlanProAntiguo(boolean planProAntiguo) { this.planProAntiguo = planProAntiguo; }
+
+    public LocalDate getPlanProHasta() { return planProHasta; }
+    public void setPlanProHasta(LocalDate planProHasta) { this.planProHasta = planProHasta; }
+
+    public String getPlanProActivadoPor() { return planProActivadoPor; }
+    public void setPlanProActivadoPor(String planProActivadoPor) { this.planProActivadoPor = planProActivadoPor; }
+
+    public PlanProMotivo getPlanProMotivo() { return planProMotivo; }
+    public void setPlanProMotivo(PlanProMotivo planProMotivo) { this.planProMotivo = planProMotivo; }
 
     public List<String> getEncuestaIntereses() { return encuestaIntereses; }
 

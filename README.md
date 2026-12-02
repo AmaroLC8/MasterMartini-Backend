@@ -204,9 +204,14 @@ header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); 
 | DELETE | `/{id}`              | ADMINISTRADOR (no puede eliminar su propia cuenta) | 204 |
 
 Detalles:
-- Campos del usuario en respuestas (`UsuarioResponse`, `SesionResponse` y listado `GET /api/usuarios`): `id`, `nombre`, `nombreNegocio`, `rut`, `correo`, `telefono`, `rubro`, `personasNegocio`, `rol`, `planPro`, `encuestaIntereses`, `encuestaNivel` y `encuestaUbicacion` (más `token` en registro/login).
+- Campos del usuario en respuestas (`UsuarioResponse`, `SesionResponse` y listado `GET /api/usuarios`): `id`, `nombre`, `nombreNegocio`, `rut`, `correo`, `telefono`, `rubro`, `personasNegocio`, `rol`, `planPro`, `planProHasta`, `planProActivadoPor`, `planProMotivo`, `encuestaIntereses`, `encuestaNivel` y `encuestaUbicacion` (más `token` en registro/login).
 - `nombreNegocio` es obligatorio al registrarse y al editar perfil (2 a 80 caracteres); los usuarios previos en BD quedan con `nombreNegocio` en `null`.
 - `PUT /api/usuarios/{id}/encuesta` recibe `{"intereses": [...], "nivel": "...", "ubicacion": "..."}` (`encuestaIntereses` se guarda en `usuario_encuesta_intereses`; `encuestaNivel` y `encuestaUbicacion` son opcionales/nullable).
+- **Plan Pro con vencimiento:** `planPro` es `true` mientras el plan esté vigente (hoy en Chile, `America/Santiago`, no pasa de `planProHasta`; el último día cuenta). `planProHasta` es el último día del plan (`"2027-03-02"` o `null`), `planProActivadoPor` el nombre de quien lo activó y `planProMotivo` es `COMPRAS` (incluido por compras de insumos) o `PAGO` (pagado $9.990 al mes). `cursos` e `interacciones` siguen leyendo solo `planPro`.
+- `PUT /api/usuarios/{id}/plan-pro` recibe `{"activo": true, "meses": 3, "motivo": "COMPRAS"}` para activar o `{"activo": false}` para quitar:
+  - Activar: `meses` debe ser `1`, `3` o `12` (otro valor o sin `meses` → `400`). Si el plan sigue vigente se extiende desde `planProHasta`; si no, desde hoy. Si no viene `motivo`, queda `COMPRAS`. `planProActivadoPor` queda con el nombre del usuario VENTAS/ADMINISTRADOR que lo activa.
+  - Quitar: `planProHasta`, `planProMotivo` y `planProActivadoPor` quedan en `null` y `planPro` en `false` desde ya.
+  - Al iniciar, los usuarios con la columna antigua `plan_pro = true` y sin `planProHasta` quedan con 1 mes desde hoy, motivo `COMPRAS` y activado por `"Sistema"` (idempotente).
 - El correo se guarda y busca en minúsculas y sin espacios; el RUT sin puntos y con la `K` en mayúscula.
 - `/recuperar` responde lo mismo exista o no el correo. El código (6 dígitos, dura 10 minutos)
   se muestra en la consola del servidor, porque no hay envío real de correos.
@@ -432,6 +437,7 @@ progreso se mantiene aunque el usuario cambie de celular.
 
 Se crean automáticamente la primera vez que se inicia `usuarios` (si la tabla está vacía). Si las cuentas de prueba ya existían sin `nombreNegocio` (por ejemplo en una base existente), `DataSeeder` lo completa de forma idempotente sin pisar cambios previos.
 Contraseña de todos: **`Demo1234`**
+Las cuentas con Plan Pro "Sí" se crean con la columna antigua y al iniciar quedan con 1 mes desde hoy (motivo `COMPRAS`, activado por `"Sistema"`).
 
 | Id | Nombre           | Negocio            | Correo                   | RUT        | Rol           | Plan Pro |
 |----|------------------|--------------------|--------------------------|------------|---------------|----------|

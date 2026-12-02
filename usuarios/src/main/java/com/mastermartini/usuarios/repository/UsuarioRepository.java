@@ -21,4 +21,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     // Lista los usuarios que tienen un rol específico.
     List<Usuario> findByRol(Rol rol);
+
+    // Usuarios con la columna antigua plan_pro = true y sin fecha de vencimiento (para migrarlos).
+    List<Usuario> findByPlanProAntiguoTrueAndPlanProHastaIsNull();
 }

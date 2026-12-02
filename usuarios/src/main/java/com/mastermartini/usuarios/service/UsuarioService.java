@@ -3,6 +3,7 @@ package com.mastermartini.usuarios.service;
 import com.mastermartini.usuarios.config.JwtService;
 import com.mastermartini.usuarios.dto.*;
 import com.mastermartini.usuarios.exception.ApiException;
+import com.mastermartini.usuarios.model.PlanProMotivo;
 import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 import com.mastermartini.usuarios.repository.UsuarioRepository;
@@ -14,9 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 // Contiene la lógica de negocio de los usuarios: registro, login, recuperación de contraseña,
 // perfil y administración (Plan Pro, roles y eliminación). El controlador solo llama a estos métodos.
@@ -31,6 +34,9 @@ public class UsuarioService {
     // Mensajes que se repiten en varios métodos.
     private static final String SIN_PERMISO = "No tienes permiso para realizar esta acción";
     private static final String CODIGO_INVALIDO = "Código de recuperación inválido o vencido";
+
+    // Duraciones permitidas del Plan Pro, en meses.
+    private static final Set<Integer> MESES_PLAN_PRO = Set.of(1, 3, 12);
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
@@ -183,12 +189,29 @@ public class UsuarioService {
         return usuarios.stream().map(UsuarioResponse::desdeEntidad).toList();
     }
 
-    // Activa o desactiva el Plan Pro de un usuario; solo permitido para VENTAS o ADMINISTRADOR.
+    // Activa (por 1, 3 o 12 meses) o quita el Plan Pro de un usuario; solo permitido para VENTAS o ADMINISTRADOR.
     @Transactional
     public UsuarioResponse cambiarPlanPro(Long id, PlanProRequest req, Long solicitanteId) {
-        verificarRol(solicitanteId, Rol.VENTAS, Rol.ADMINISTRADOR);
+        Usuario vendedor = verificarRol(solicitanteId, Rol.VENTAS, Rol.ADMINISTRADOR);
         Usuario usuario = buscarUsuarioPorId(id);
-        usuario.setPlanPro(req.activo());
+
+        if (req.activo()) {
+            if (req.meses() == null || !MESES_PLAN_PRO.contains(req.meses())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Los meses del Plan Pro deben ser 1, 3 o 12");
+            }
+            // Si el plan sigue vigente se extiende desde su vencimiento; si no, desde hoy.
+            LocalDate desde = usuario.tienePlanProVigente() ? usuario.getPlanProHasta() : Usuario.hoyEnChile();
+            usuario.setPlanProHasta(desde.plusMonths(req.meses()));
+            usuario.setPlanProMotivo(req.motivo() == null ? PlanProMotivo.COMPRAS : req.motivo());
+            usuario.setPlanProActivadoPor(vendedor.getNombre());
+            usuario.setPlanProAntiguo(true); // Columna antigua al día
+        } else {
+            // Queda sin plan desde ya.
+            usuario.setPlanProHasta(null);
+            usuario.setPlanProMotivo(null);
+            usuario.setPlanProActivadoPor(null);
+            usuario.setPlanProAntiguo(false); // Así la migración no lo vuelve a activar
+        }
         return UsuarioResponse.desdeEntidad(usuarioRepository.save(usuario));
     }
 
@@ -227,8 +250,8 @@ public class UsuarioService {
     }
 
     // Verifica que quien hace la petición (header X-Usuario-Id) exista y tenga uno de los roles permitidos;
-    // si no, responde 403.
-    private void verificarRol(Long solicitanteId, Rol... rolesPermitidos) {
+    // si no, responde 403. Devuelve al solicitante.
+    private Usuario verificarRol(Long solicitanteId, Rol... rolesPermitidos) {
         if (solicitanteId == null) {
             throw new ApiException(HttpStatus.FORBIDDEN, SIN_PERMISO);
         }
@@ -238,6 +261,7 @@ public class UsuarioService {
         if (!autorizado) {
             throw new ApiException(HttpStatus.FORBIDDEN, SIN_PERMISO);
         }
+        return solicitante;
     }
 
     // Deja el correo sin espacios y en minúsculas, para que "Ana@Mail.com " y "ana@mail.com" sean el mismo.

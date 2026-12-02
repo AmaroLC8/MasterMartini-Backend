@@ -1,8 +1,10 @@
 package com.mastermartini.usuarios.dto;
 
+import com.mastermartini.usuarios.model.PlanProMotivo;
 import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 
+import java.time.LocalDate;
 import java.util.List;
 
 // Datos del usuario que se devuelven a la app en formato JSON.
@@ -17,7 +19,10 @@ public record UsuarioResponse(
         String rubro,
         String personasNegocio,
         Rol rol,
-        boolean planPro,
+        boolean planPro, // true si el Plan Pro sigue vigente hoy
+        LocalDate planProHasta, // Último día del plan, ej: "2027-03-02" (null = sin plan)
+        String planProActivadoPor, // Nombre del vendedor que lo activó
+        PlanProMotivo planProMotivo, // COMPRAS o PAGO
         List<String> encuestaIntereses,
         String encuestaNivel,
         String encuestaUbicacion
@@ -34,7 +39,10 @@ public record UsuarioResponse(
                 u.getRubro(),
                 u.getPersonasNegocio(),
                 u.getRol(),
-                u.isPlanPro(),
+                u.tienePlanProVigente(),
+                u.getPlanProHasta(),
+                u.getPlanProActivadoPor(),
+                u.getPlanProMotivo(),
                 u.getEncuestaIntereses() == null ? List.of() : List.copyOf(u.getEncuestaIntereses()),
                 u.getEncuestaNivel(),
                 u.getEncuestaUbicacion()
