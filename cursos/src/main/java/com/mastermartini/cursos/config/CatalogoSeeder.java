@@ -8,6 +8,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 // Carga las 10 recetas y los 18 productos de la app (CursoRepository.kt y ProductoRepository.kt) si sus tablas están vacías.
 // Se insertan en el mismo orden de la app, así MySQL les da los mismos ids (1..10 y 1..18) en una tabla nueva.
@@ -41,6 +42,47 @@ public class CatalogoSeeder implements CommandLineRunner {
             "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741580/D_NQ_NP_672333-MLA116515403460_092026-O-crema-de-avellanas-y-cacao-caravella-master-martini-5kg.webp";
     private static final String URL_IMG_PROD_CREMAS_OTROS =
             "https://res.cloudinary.com/ohimrm8m/image/upload/v1795741036/D_NQ_NP_811160-MLA116053218117_082026-O.webp";
+    private static final String URL_IMG_PROD_MARGARINAS =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251655/Margarinas-1-600x400.jpg";
+    private static final String URL_IMG_PROD_MANTECAS =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251653/mantecas.jpg";
+    private static final String URL_IMG_PROD_CREMAS =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251652/cremas_liquidas_uht.jpg";
+    private static final String URL_IMG_PROD_CHOCOLATES_PUROS =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251656/chocolates_puros.jpg";
+    private static final String URL_IMG_PROD_SUCEDANEOS =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251657/chocolates_sucedaneos.jpg";
+    private static final String URL_IMG_PROD_COBERTURAS_COLOR =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251652/coberturas_de_color.jpg";
+    private static final String URL_IMG_PROD_PASTELERIA_INST =
+            "https://res.cloudinary.com/ohimrm8m/image/upload/v1796251656/pastelereia_instantanea.jpg";
+
+    // Imágenes antiguas de productos para migrar bases existentes sin pisar cambios manuales.
+    private static final List<String> URLS_IMG_PROD_ANTIGUAS = List.of(
+            URL_IMG_PROD_CARAVELLA_1,
+            URL_IMG_PROD_CARAVELLA_2,
+            URL_IMG_PROD_CREMAS_OTROS
+    );
+
+    private static final Map<String, String> IMAGENES_POR_PRODUCTO = Map.ofEntries(
+            Map.entry("Gran Master Hoja", URL_IMG_PROD_MARGARINAS),
+            Map.entry("Master Export Horneo", URL_IMG_PROD_MARGARINAS),
+            Map.entry("Manteca Unigral", URL_IMG_PROD_MANTECAS),
+            Map.entry("Bravo Crem", URL_IMG_PROD_CREMAS),
+            Map.entry("Decor Up", URL_IMG_PROD_CREMAS),
+            Map.entry("Monnalisa", URL_IMG_PROD_CREMAS),
+            Map.entry("Decor Art", URL_IMG_PROD_CREMAS),
+            Map.entry("Orasì", URL_IMG_PROD_CREMAS),
+            Map.entry("Chocolate Ariba", URL_IMG_PROD_CHOCOLATES_PUROS),
+            Map.entry("Ariba Zero Latto", URL_IMG_PROD_CHOCOLATES_PUROS),
+            Map.entry("Cobertura Caravella", URL_IMG_PROD_SUCEDANEOS),
+            Map.entry("Coberturas de color Caravella", URL_IMG_PROD_COBERTURAS_COLOR),
+            Map.entry("Crema Pastelera", URL_IMG_PROD_PASTELERIA_INST),
+            Map.entry("Crema Chantilly", URL_IMG_PROD_PASTELERIA_INST),
+            Map.entry("Merengue", URL_IMG_PROD_PASTELERIA_INST),
+            Map.entry("Polvo de Hornear", URL_IMG_PROD_PASTELERIA_INST),
+            Map.entry("Azúcar Glass", URL_IMG_PROD_PASTELERIA_INST)
+    );
 
     // Recetas exclusivas del Plan Pro (las 3 más exigentes): 1 Curva de Templado (Avanzada),
     // 3 Laminado de Masa de Hoja (Avanzada) y 6 Ganache y Relleno para Macarons (Media).
@@ -77,6 +119,8 @@ public class CatalogoSeeder implements CommandLineRunner {
         }
         marcarRecetasPlanPro();
         recetaRepository.actualizarChefsIniciales(CHEF_EQUIPO, CHEFS_ANTIGUOS);
+        IMAGENES_POR_PRODUCTO.forEach((nombre, url) ->
+                productoRepository.actualizarImagenSiAntigua(nombre, url, URLS_IMG_PROD_ANTIGUAS));
     }
 
     // Solo toca las recetas con soloPlanPro null (nuevas o de bases antiguas): es idempotente y respeta lo que edite el admin.
@@ -380,12 +424,12 @@ public class CatalogoSeeder implements CommandLineRunner {
             new Producto("Gran Master Hoja", "Margarinas",
                 "Margarina italiana de alto rendimiento para masas de hoja y danesas: croissants, palmeras y vol au vent.",
                 List.of("Croissants y masas danesas", "Palmeras", "Vol au vent"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_MARGARINAS),
             // 2
             new Producto("Master Export Horneo", "Margarinas",
                 "Margarina para horneo de masas dulces y saladas.",
                 List.of("Brioche y panes dulces", "Queques y masas dulces", "Masas saladas horneadas"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_MARGARINAS),
             // 3
             new Producto("Manteca Unigral", "Mantecas",
                 "Grasa vegetal que reemplaza total o parcialmente la grasa habitual, sin grasas trans, y alarga la vida útil del producto.",
@@ -394,77 +438,77 @@ public class CatalogoSeeder implements CommandLineRunner {
                     "Productos sin grasas trans",
                     "Alargar la vida útil de lo que se vende"
                 ),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_MANTECAS),
             // 4
             new Producto("Bravo Crem", "Cremas vegetales",
                 "Crema vegetal azucarada, lista para batir.",
                 List.of("Crema batida para decorar tortas", "Rellenos batidos"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_CREMAS),
             // 5
             new Producto("Decor Up", "Cremas vegetales",
                 "Crema vegetal azucarada para rellenos y pastelería tradicional.",
                 List.of("Rellenos de tortas", "Ganache y pastelería tradicional"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_CREMAS),
             // 6
             new Producto("Monnalisa", "Cremas vegetales",
                 "Crema vegetal para decoraciones de alta precisión y coberturas.",
                 List.of("Decoraciones con manga de alta precisión", "Coberturas de tortas"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_CREMAS),
             // 7
             new Producto("Decor Art", "Cremas vegetales",
                 "Crema vegetal azucarada para rellenos y decoraciones tradicionales.",
                 List.of("Rellenos de tortas", "Decoraciones tradicionales"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_CREMAS),
             // 8
             new Producto("Orasì", "Cremas vegetales",
                 "Crema vegetal sabor vainilla para pastelería vegana.",
                 List.of("Mousses veganas", "Ganache vegana", "Rellenos sin leche"),
-                true, URL_IMG_PROD_CREMAS_OTROS),
+                true, URL_IMG_PROD_CREMAS),
             // 9
             new Producto("Chocolate Ariba", "Chocolates y coberturas",
                 "Chocolate puro con cacao de Costa de Marfil, en discos, cacao en polvo y gotas.",
                 List.of("Bombones templados", "Ganache y rellenos", "Repostería con gotas o cacao en polvo"),
-                false, URL_IMG_PROD_CARAVELLA_1),
+                false, URL_IMG_PROD_CHOCOLATES_PUROS),
             // 10
             new Producto("Ariba Zero Latto", "Chocolates y coberturas",
                 "Chocolate amargo 60% vegano, sin leche, soya ni gluten.",
                 List.of("Postres veganos", "Sorbetes sin leche", "Trufas y ganache vegana"),
-                true, URL_IMG_PROD_CARAVELLA_2),
+                true, URL_IMG_PROD_CHOCOLATES_PUROS),
             // 11
             new Producto("Cobertura Caravella", "Chocolates y coberturas",
                 "Sucedáneo de chocolate para bañar, cubrir y rellenar; no necesita templado.",
                 List.of("Bañar galletas y frutas", "Cubrir tortas y glaseados", "Rellenar"),
-                false, URL_IMG_PROD_CARAVELLA_1),
+                false, URL_IMG_PROD_SUCEDANEOS),
             // 12
             new Producto("Coberturas de color Caravella", "Chocolates y coberturas",
                 "Coberturas de color con colorantes y saborizantes naturales, para decorar, rellenar y cubrir.",
                 List.of("Decorar tortas y galletas", "Bañar con colores", "Rellenar"),
-                false, URL_IMG_PROD_CARAVELLA_2),
+                false, URL_IMG_PROD_COBERTURAS_COLOR),
             // 13
             new Producto("Crema Pastelera", "Pastelería instantánea",
                 "Mezcla en polvo lista para usar.",
                 List.of("Rellenar tartaletas", "Rellenar berlines y pasteles"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_PASTELERIA_INST),
             // 14
             new Producto("Crema Chantilly", "Pastelería instantánea",
                 "Mezcla en polvo lista para usar.",
                 List.of("Decorar postres", "Rellenar tortas"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_PASTELERIA_INST),
             // 15
             new Producto("Merengue", "Pastelería instantánea",
                 "Mezcla en polvo lista para usar.",
                 List.of("Decorar tortas", "Suspiros horneados"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_PASTELERIA_INST),
             // 16
             new Producto("Polvo de Hornear", "Pastelería instantánea",
                 "Mezcla en polvo lista para usar.",
                 List.of("Queques y bizcochos", "Galletas"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_PASTELERIA_INST),
             // 17
             new Producto("Azúcar Glass", "Pastelería instantánea",
                 "Mezcla en polvo lista para usar.",
                 List.of("Espolvorear panes y postres", "Glaseados"),
-                false, URL_IMG_PROD_CREMAS_OTROS),
+                false, URL_IMG_PROD_PASTELERIA_INST),
             // 18
             new Producto("Vita Frit", "Fritura",
                 "Aceite para freír.",
