@@ -60,7 +60,8 @@ public class UsuariosClient {
         }
     }
 
-    // true si el usuario puede ver recetas del Plan Pro: tiene Plan Pro o es ADMINISTRADOR o INSTRUCTOR.
+    // true si el usuario puede ver recetas y cursos del Plan Pro: tiene Plan Pro vigente o es ADMINISTRADOR o INSTRUCTOR.
+    // (usuarios ya entrega planPro = false si el plan venció).
     // Si usuarios no responde o el usuario no existe, se trata como sin Plan Pro (sin cortar la respuesta).
     public boolean tieneAccesoPlanPro(Long idUsuario) {
         try {

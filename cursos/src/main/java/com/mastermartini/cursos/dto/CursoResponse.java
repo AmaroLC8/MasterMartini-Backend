@@ -2,6 +2,7 @@ package com.mastermartini.cursos.dto;
 
 import com.mastermartini.cursos.model.Curso;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Datos completos de un curso que se envían a la app en formato JSON.
@@ -22,12 +23,26 @@ public record CursoResponse(
         boolean esVegano,
         List<String> loQueLograras,
         List<String> incluye,
-        List<ModuloDto> modulos
+        List<ModuloDto> modulos,
+        boolean contenidoBloqueado // true: curso Plan Pro sin acceso, solo la lección 0-0 trae video
 ) {
+    // Convierte la entidad Curso en la respuesta completa, con todos los videos (al crear o editar).
+    public static CursoResponse desdeEntidad(Curso c) {
+        return desdeEntidad(c, true);
+    }
+
     // Convierte la entidad Curso en la respuesta que ve la app.
     // Las listas se copian a listas normales: así se leen todas de la base de datos aquí mismo,
     // dentro de la transacción del servicio (las listas son LAZY).
-    public static CursoResponse desdeEntidad(Curso c) {
+    // Si el curso no es gratis y no hay acceso Plan Pro quita los videos de las
+    // lecciones, salvo la primera del primer módulo (muestra gratis). Títulos y video resumen se mantienen.
+    public static CursoResponse desdeEntidad(Curso c, boolean accesoPlanPro) {
+        boolean bloqueado = !c.isEsGratis() && !accesoPlanPro;
+        List<ModuloDto> modulos = new ArrayList<>();
+        for (int i = 0; i < c.getModulos().size(); i++) {
+            ModuloDto modulo = ModuloDto.desdeEntidad(c.getModulos().get(i));
+            modulos.add(bloqueado ? modulo.sinVideos(i == 0) : modulo);
+        }
         return new CursoResponse(
                 c.getId(),
                 c.getTitulo(),
@@ -43,7 +58,8 @@ public record CursoResponse(
                 c.isEsVegano(),
                 List.copyOf(c.getLoQueLograras()),
                 List.copyOf(c.getIncluye()),
-                c.getModulos().stream().map(ModuloDto::desdeEntidad).toList()
+                modulos,
+                bloqueado
         );
     }
 }
