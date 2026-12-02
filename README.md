@@ -9,7 +9,7 @@ Cada microservicio tiene su propia base de datos MySQL, que se crea sola al inic
 | `gateway`       | 8088   | —               | Recibe todas las peticiones, valida el token JWT y las reenvía al microservicio que corresponde |
 | `usuarios`      | 9091   | `usuarios`      | Registro, login (entrega el token), recuperación de contraseña, perfiles, roles y Plan Pro |
 | `cursos`        | 9092   | `cursos`        | Catálogo de capacitaciones, recetas y productos |
-| `interacciones` | 9093   | `interacciones` | Inscripciones a cursos, progreso por lección y preguntas al instructor |
+| `interacciones` | 9093   | `interacciones` | Inscripciones a cursos, progreso por lección, preguntas al instructor y solicitudes de cotización |
 
 ## Arquitectura: gateway + JWT
 
@@ -22,7 +22,8 @@ App Android / Postman
         ├── /api/cursos/*/preguntas                         → interacciones :9093
         ├── /api/usuarios/**                                → usuarios      :9091
         ├── /api/cursos/**, /api/recetas/**, /api/productos/** → cursos     :9092
-        └── /api/inscripciones/**, /api/preguntas/**        → interacciones :9093
+        └── /api/inscripciones/**, /api/preguntas/**,
+            /api/solicitudes/**                             → interacciones :9093
 ```
 
 1. La app inicia sesión (`POST /api/usuarios/login`) o se registra (`POST /api/usuarios/registro`):
@@ -364,11 +365,39 @@ Plan Pro y después el resto; dentro de cada grupo, de la más antigua a la más
 `GET /cursos/{cursoId}/preguntas` sigue de la más nueva a la más antigua, e incluye `autorPlanPro`.
 Si alguien no inscrito pregunta: `403 "Debes inscribirte en el curso para hacer preguntas"`.
 
+### Solicitudes de cotización
+
+Todos necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`).
+
+| Método | Ruta | Permiso | Respuesta OK |
+|--------|------|---------|--------------|
+| POST   | `/solicitudes` | Cualquier usuario | 201 |
+| GET    | `/solicitudes/mias` | Cualquier usuario (solo las suyas, la más nueva primero) | 200 |
+| GET    | `/solicitudes` (opcional `?estado=NUEVA`) | VENTAS o ADMINISTRADOR. Primero las `NUEVA` y después de la más nueva a la más antigua | 200 |
+| PUT    | `/solicitudes/{id}/estado` (body `{"estado": "CONTACTADO"}`) | VENTAS o ADMINISTRADOR | 200 |
+
+Body de `POST`:
+
+```json
+{ "productoId": 1, "productoNombre": "Gran Master Hoja", "cantidad": "5 kg", "comuna": "Providencia", "comentario": "..." }
+```
+
+- `productoNombre`, `cantidad` y `comuna` son obligatorios; `productoId` y `comentario` (máx. 500) son opcionales.
+- `clienteNombre`, `clienteCorreo` y `clienteTelefono` **no vienen en el body**: se piden a `usuarios` con el id del token.
+- Toda solicitud parte en `NUEVA`. `estado` puede ser `NUEVA`, `CONTACTADO` o `CERRADA`.
+- Al cambiar el estado se guardan `atendidaPor` (nombre del vendedor) y `fechaActualizacion`.
+- Errores: `403 "No tienes permiso para realizar esta acción"` (listar o cambiar estado sin ser VENTAS/ADMINISTRADOR),
+  `404 "Solicitud no encontrada"`, `400` con `"campos"` si el body no es válido, y `400` si `?estado=` no es un estado válido.
+
+Respuesta: `{id, usuarioId, clienteNombre, clienteCorreo, clienteTelefono, productoId, productoNombre, cantidad, comuna,
+comentario, estado, fechaCreacion, fechaActualizacion, atendidaPor}` (`atendidaPor` en `null` mientras nadie la atienda).
+
 ### Comunicación con `usuarios` y `cursos`
 
 `interacciones` no guarda usuarios ni cursos: los consulta por HTTP con `client/UsuariosClient`
 (nombre, rol y Plan Pro) y `client/CursosClient` (título, si es gratis e instructor del curso).
-Por eso, **para inscribirse, preguntar o responder tienen que estar encendidos `usuarios` y `cursos`**.
+Por eso, **para inscribirse, preguntar o responder tienen que estar encendidos `usuarios` y `cursos`**
+(y `usuarios` para cualquier acción de solicitudes salvo `GET /solicitudes/mias`).
 Si alguno está apagado, la respuesta es `503` con `"El servicio de usuarios no está disponible"` o
 `"El servicio de cursos no está disponible"`. Ver las preguntas de un curso funciona aunque estén apagados.
 
@@ -383,8 +412,9 @@ cursos.url=${CURSOS_URL:http://localhost:9092}
 
 Al iniciar con las tablas vacías se cargan: el cliente Carlos Mendoza (`usuarioId` 1) inscrito en el curso 1
 con las lecciones `"0-0"` y `"0-1"` completadas, y 2 preguntas suyas en ese curso (una ya respondida por la
-Chef Elena Quiroga y otra pendiente). Se guardan en las tablas nuevas `inscripciones`, `inscripcion_lecciones`
-y `preguntas`; la tabla antigua `interacciones` ya no se usa y se puede borrar.
+Chef Elena Quiroga y otra pendiente), y 2 solicitudes de cotización suyas (una `NUEVA` de Bravo Crem y otra
+`CONTACTADO` de Gran Master Hoja, atendida por Sofía Valdés). Se guardan en las tablas nuevas `inscripciones`,
+`inscripcion_lecciones`, `preguntas` y `solicitudes`; la tabla antigua `interacciones` ya no se usa y se puede borrar.
 
 ### ¿Por qué los favoritos no están en el backend?
 

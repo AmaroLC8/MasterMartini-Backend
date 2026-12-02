@@ -1,9 +1,12 @@
 package com.mastermartini.interacciones.config;
 
 import com.mastermartini.interacciones.model.Inscripcion;
+import com.mastermartini.interacciones.model.EstadoSolicitud;
 import com.mastermartini.interacciones.model.Pregunta;
+import com.mastermartini.interacciones.model.Solicitud;
 import com.mastermartini.interacciones.repository.InscripcionRepository;
 import com.mastermartini.interacciones.repository.PreguntaRepository;
+import com.mastermartini.interacciones.repository.SolicitudRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
@@ -12,9 +15,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 // DATOS DE PRUEBA.
-// Carga una inscripción y dos preguntas de ejemplo si las tablas están vacías:
+// Carga una inscripción, dos preguntas y dos solicitudes de ejemplo si las tablas están vacías:
 // - El cliente Carlos Mendoza (usuarioId 1) inscrito en el curso 1, con las lecciones "0-0" y "0-1" completadas.
 // - Dos preguntas suyas en el curso 1: una ya respondida por la instructora y otra pendiente.
+// - Dos solicitudes de cotización suyas: una NUEVA y otra CONTACTADO por ventas.
 // El título del curso y el nombre del autor se escriben directamente (sin llamar a cursos ni a usuarios),
 // para que el seeder funcione aunque esos microservicios estén apagados.
 // @Component: registra la clase en Spring para que la cree e inyecte sus dependencias.
@@ -26,14 +30,19 @@ public class DataSeeder implements CommandLineRunner {
     private static final Long CURSO_ID = 1L;     // primer curso del microservicio cursos
     private static final String CURSO_TITULO = "Chocolatería desde cero: templado y bombones";
     private static final String AUTOR_NOMBRE = "Carlos Mendoza";
+    private static final String CLIENTE_CORREO = "cliente@example.com";
+    private static final String CLIENTE_TELEFONO = "912345678";
 
     private final InscripcionRepository inscripcionRepository;
     private final PreguntaRepository preguntaRepository;
+    private final SolicitudRepository solicitudRepository;
 
     // Spring entrega los repositorios por el constructor (inyección de dependencias).
-    public DataSeeder(InscripcionRepository inscripcionRepository, PreguntaRepository preguntaRepository) {
+    public DataSeeder(InscripcionRepository inscripcionRepository, PreguntaRepository preguntaRepository,
+                      SolicitudRepository solicitudRepository) {
         this.inscripcionRepository = inscripcionRepository;
         this.preguntaRepository = preguntaRepository;
+        this.solicitudRepository = solicitudRepository;
     }
 
     // Inserta los datos de prueba; cada tabla se revisa por separado para no duplicar al reiniciar.
@@ -70,6 +79,22 @@ public class DataSeeder implements CommandLineRunner {
                     ahora.minusDays(1));
 
             preguntaRepository.saveAll(List.of(respondida, pendiente));
+        }
+
+        if (solicitudRepository.count() == 0) {
+            // Solicitud ya contactada por la vendedora Sofía Valdés.
+            Solicitud contactada = new Solicitud(CLIENTE_ID, AUTOR_NOMBRE, CLIENTE_CORREO, CLIENTE_TELEFONO,
+                    1, "Gran Master Hoja", "10 kg", "Providencia",
+                    "Necesito cotizar para la producción mensual de croissants.", ahora.minusDays(3));
+            contactada.setEstado(EstadoSolicitud.CONTACTADO);
+            contactada.setAtendidaPor("Sofía Valdés");
+            contactada.setFechaActualizacion(ahora.minusDays(2));
+
+            // Solicitud nueva, todavía sin atender.
+            Solicitud nueva = new Solicitud(CLIENTE_ID, AUTOR_NOMBRE, CLIENTE_CORREO, CLIENTE_TELEFONO,
+                    4, "Bravo Crem", "5 kg", "Ñuñoa", null, ahora.minusHours(6));
+
+            solicitudRepository.saveAll(List.of(contactada, nueva));
         }
     }
 }

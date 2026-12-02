@@ -61,9 +61,10 @@ public class UsuariosClient {
 
     // Solo los datos que interacciones necesita de la respuesta de usuarios.
     // rol: "CLIENTE", "INSTRUCTOR", "VENTAS" o "ADMINISTRADOR".
-    // @JsonIgnoreProperties(ignoreUnknown = true): ignora los demás campos del JSON (correo, rut, teléfono...).
+    // correo y telefono: datos de contacto que se copian en las solicitudes de cotización.
+    // @JsonIgnoreProperties(ignoreUnknown = true): ignora los demás campos del JSON (rut, rubro...).
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record UsuarioRemoto(Long id, String nombre, String rol, boolean planPro) {
+    public record UsuarioRemoto(Long id, String nombre, String correo, String telefono, String rol, boolean planPro) {
 
         // true si el usuario es ADMINISTRADOR.
         public boolean esAdministrador() {

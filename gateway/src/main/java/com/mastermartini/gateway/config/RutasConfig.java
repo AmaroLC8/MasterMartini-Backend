@@ -40,9 +40,9 @@ public class RutasConfig {
                         .path("/api/cursos/**", "/api/recetas/**", "/api/productos/**")
                         .metadata(SERVICIO, "cursos")
                         .uri(cursosUrl))
-                // 4) Inscripciones, progreso y gestión de preguntas.
+                // 4) Inscripciones, progreso, gestión de preguntas y solicitudes de cotización (todas protegidas).
                 .route("interacciones", r -> r.order(4)
-                        .path("/api/inscripciones/**", "/api/preguntas/**")
+                        .path("/api/inscripciones/**", "/api/preguntas/**", "/api/solicitudes/**")
                         .metadata(SERVICIO, "interacciones")
                         .uri(interaccionesUrl))
                 .build();
