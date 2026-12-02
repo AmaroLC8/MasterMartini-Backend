@@ -24,10 +24,10 @@ public class DataSeeder implements CommandLineRunner {
     private static final Long INSTRUCTOR_ID = 2L;
 
     // URLs de video en Cloudinary para cursos y lecciones.
-    private static final String URL_VIDEO_CHOCOLATE_OLLA =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249604/4458593-uhd_4096_2160_24fps.mp4";
-    private static final String URL_VIDEO_AMASADO =
-            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249603/6481505-uhd_3840_2160_25fps.mp4";
+    private static final String URL_VIDEO_CHOCOLATE_CARAVELLA =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796255572/Qu%C3%A9_f%C3%A1cil_es_con_Chocolate_Caravella.mp4";
+    private static final String URL_VIDEO_MASA_MASTER_EXPORT =
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796255571/Masa_hojaldre___MASTER_EXPORT_HOJA.mp4";
     private static final String URL_VIDEO_CREMA_CHANTILLY =
             "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249601/DecorUp_Gold__Chantilly_con_15_Crema_de_Leche.mp4";
     private static final String URL_VIDEO_CROISSANT =
@@ -39,50 +39,58 @@ public class DataSeeder implements CommandLineRunner {
     private static final String URL_VIDEO_MASTER_MARTINI =
             "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249603/Master_Martini_Chile.mp4";
 
-    // Mapa curso -> [nuevaUrl, urlAntiguaEquivocada] para migrar bases existentes sin pisar cambios manuales.
-    private static final Map<String, String[]> VIDEOS_RESUMEN_POR_CURSO = Map.of(
-            "Chocolatería desde cero: templado y bombones", new String[]{
-                    URL_VIDEO_CHOCOLATE_OLLA,
-                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4"
-            },
-            "Masas dulces: brioche y pan de leche", new String[]{
-                    URL_VIDEO_AMASADO,
-                    "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4"
-            },
-            "Decoración de tortas con crema batida", new String[]{
+    // URLs 4K pesadas anteriores que se reemplazan en lecciones y cursos de bases existentes.
+    private static final List<String> URLS_4K_PESADAS = List.of(
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249604/4458593-uhd_4096_2160_24fps.mp4",
+            "https://res.cloudinary.com/ohimrm8m/video/upload/v1796249603/6481505-uhd_3840_2160_25fps.mp4"
+    );
+
+    // Mapa curso -> [nuevaUrl, urlsAntiguas...] para migrar bases existentes sin pisar cambios manuales.
+    private static final Map<String, List<String>> VIDEOS_RESUMEN_POR_CURSO = Map.of(
+            "Chocolatería desde cero: templado y bombones", List.of(
+                    URL_VIDEO_CHOCOLATE_CARAVELLA,
+                    "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782186/video4.mp4",
+                    URLS_4K_PESADAS.get(0)
+            ),
+            "Masas dulces: brioche y pan de leche", List.of(
+                    URL_VIDEO_MASA_MASTER_EXPORT,
+                    "https://res.cloudinary.com/t5y3rddt/video/upload/v1795651333/6605708-hd_1920_1080_25fps.mp4",
+                    URLS_4K_PESADAS.get(1)
+            ),
+            "Decoración de tortas con crema batida", List.of(
                     URL_VIDEO_CREMA_CHANTILLY,
                     "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782169/video1.mp4"
-            },
-            "Hojaldre y croissants de vitrina", new String[]{
+            ),
+            "Hojaldre y croissants de vitrina", List.of(
                     URL_VIDEO_CROISSANT,
                     "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782172/video2.mp4"
-            },
-            "Heladería vegana: sorbetes sin leche", new String[]{
+            ),
+            "Heladería vegana: sorbetes sin leche", List.of(
                     URL_VIDEO_HELADO_BERRIES,
                     ""
-            },
-            "Tortas mousse y entremets de vitrina", new String[]{
+            ),
+            "Tortas mousse y entremets de vitrina", List.of(
                     URL_VIDEO_TORTA_CHOCOLATE_AVELLANA,
                     "https://res.cloudinary.com/ohimrm8m/video/upload/v1795782189/video5.mp4"
-            }
+            )
     );
 
     // Videos por título de lección (al menos uno por módulo) para completar bases existentes.
     private static final Map<String, String> VIDEOS_POR_LECCION = Map.ofEntries(
-            Map.entry("Derretir sin quemar", URL_VIDEO_CHOCOLATE_OLLA),
-            Map.entry("El método de la tabla", URL_VIDEO_CHOCOLATE_OLLA),
+            Map.entry("Derretir sin quemar", URL_VIDEO_CHOCOLATE_CARAVELLA),
+            Map.entry("El método de la tabla", URL_VIDEO_CHOCOLATE_CARAVELLA),
             Map.entry("Rendimiento y costo de 1 kg", URL_VIDEO_MASTER_MARTINI),
-            Map.entry("Amasar a mano y la prueba de la ventana", URL_VIDEO_AMASADO),
-            Map.entry("Trenzas, bollos y moldes", URL_VIDEO_AMASADO),
+            Map.entry("Amasar a mano y la prueba de la ventana", URL_VIDEO_MASA_MASTER_EXPORT),
+            Map.entry("Trenzas, bollos y moldes", URL_VIDEO_MASA_MASTER_EXPORT),
             Map.entry("Guardar y presentar el pan", URL_VIDEO_MASTER_MARTINI),
             Map.entry("Batir hasta el punto firme", URL_VIDEO_CREMA_CHANTILLY),
             Map.entry("Rosetas, conchitas y bordes", URL_VIDEO_CREMA_CHANTILLY),
             Map.entry("Cubrir y alisar", URL_VIDEO_CREMA_CHANTILLY),
-            Map.entry("Vueltas simples y dobles", URL_VIDEO_AMASADO),
+            Map.entry("Vueltas simples y dobles", URL_VIDEO_MASA_MASTER_EXPORT),
             Map.entry("Cortar y enrollar", URL_VIDEO_CROISSANT),
             Map.entry("Palmeras", URL_VIDEO_CROISSANT),
             Map.entry("Cremoso sin leche: cómo se logra", URL_VIDEO_HELADO_BERRIES),
-            Map.entry("La base con Ariba Zero Latto", URL_VIDEO_CHOCOLATE_OLLA),
+            Map.entry("La base con Ariba Zero Latto", URL_VIDEO_CHOCOLATE_CARAVELLA),
             Map.entry("Sorbetes de fruta de temporada", URL_VIDEO_HELADO_BERRIES),
             Map.entry("Las capas y el orden de armado", URL_VIDEO_TORTA_CHOCOLATE_AVELLANA),
             Map.entry("Mousse con Decor Up", URL_VIDEO_CREMA_CHANTILLY),
@@ -111,8 +119,10 @@ public class DataSeeder implements CommandLineRunner {
     // Actualiza videos de resumen y lecciones en bases existentes sin pisar cambios manuales.
     private void completarVideos() {
         VIDEOS_RESUMEN_POR_CURSO.forEach((titulo, urls) ->
-                cursoRepository.asignarVideoResumenSiFaltaOAntiguo(titulo, urls[0], urls[1]));
-        VIDEOS_POR_LECCION.forEach(cursoRepository::asignarVideoLeccionSiFalta);
+                cursoRepository.asignarVideoResumenSiFaltaOAntiguo(
+                        titulo, urls.get(0), urls.subList(1, urls.size())));
+        VIDEOS_POR_LECCION.forEach((titulo, url) ->
+                cursoRepository.asignarVideoLeccionSiFaltaOAntiguo(titulo, url, URLS_4K_PESADAS));
     }
 
     private List<Curso> cursosIniciales() {
@@ -124,7 +134,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Chocolatería", "Básico", true,
                 INSTRUCTOR_ID, "Chef Elena Quiroga",
                 "2 h 5 min", "Chocolate Ariba",
-                URL_VIDEO_CHOCOLATE_OLLA, false,
+                URL_VIDEO_CHOCOLATE_CARAVELLA, false,
                 List.of(
                     "Templar chocolate sin termómetro usando el método de la tabla",
                     "Saber si el chocolate quedó bien templado con la prueba del papel",
@@ -171,7 +181,7 @@ public class DataSeeder implements CommandLineRunner {
                 "Panadería", "Básico", true,
                 INSTRUCTOR_ID, "Maestro panadero Hugo Retamal",
                 "1 h 40 min", "Master Export Horneo",
-                URL_VIDEO_AMASADO, false,
+                URL_VIDEO_MASA_MASTER_EXPORT, false,
                 List.of(
                     "Reconocer cuándo la masa está lista con la prueba de la ventana",
                     "Hacer fermentar la masa en casa, sin cámara de fermentación",
