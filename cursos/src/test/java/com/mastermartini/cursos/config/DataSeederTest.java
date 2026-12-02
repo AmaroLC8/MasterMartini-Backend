@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,7 +45,8 @@ class DataSeederTest {
             assertFalse(curso.getVideoResumenUrl().isBlank());
             assertTrue(curso.getVideoResumenUrl().startsWith("https://res.cloudinary.com/"));
         }
-        verify(cursoRepository, times(6)).asignarVideoResumenSiFalta(anyString(), anyString());
+        verify(cursoRepository, times(6)).asignarVideoResumenSiFaltaOAntiguo(anyString(), anyString(), anyString());
+        verify(cursoRepository, atLeastOnce()).asignarVideoLeccionSiFalta(anyString(), anyString());
     }
 
     @Test
@@ -55,6 +57,7 @@ class DataSeederTest {
         seeder.run();
 
         verify(cursoRepository, never()).saveAll(org.mockito.ArgumentMatchers.anyList());
-        verify(cursoRepository, times(6)).asignarVideoResumenSiFalta(anyString(), anyString());
+        verify(cursoRepository, times(6)).asignarVideoResumenSiFaltaOAntiguo(anyString(), anyString(), anyString());
+        verify(cursoRepository, atLeastOnce()).asignarVideoLeccionSiFalta(anyString(), anyString());
     }
 }

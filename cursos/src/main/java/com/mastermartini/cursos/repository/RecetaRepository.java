@@ -26,4 +26,10 @@ public interface RecetaRepository extends JpaRepository<Receta, Long> {
     @Transactional
     @Query("UPDATE Receta r SET r.soloPlanPro = false WHERE r.soloPlanPro IS NULL")
     int marcarLibresSinValor();
+
+    // Actualiza el chef a Equipo técnico Master Martini solo en recetas con nombres iniciales antiguos.
+    @Modifying
+    @Transactional
+    @Query("UPDATE Receta r SET r.chef = :nuevoChef WHERE r.chef IN :chefsAntiguos")
+    int actualizarChefsIniciales(@Param("nuevoChef") String nuevoChef, @Param("chefsAntiguos") List<String> chefsAntiguos);
 }
