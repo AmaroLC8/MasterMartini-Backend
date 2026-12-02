@@ -12,6 +12,10 @@ public record RegistroRequest(
         @NotBlank(message = "El nombre es obligatorio")
         String nombre,
 
+        @NotBlank(message = "El nombre del negocio es obligatorio")
+        @Size(min = 2, max = 80, message = "El nombre del negocio debe tener entre 2 y 80 caracteres")
+        String nombreNegocio,
+
         // Acepta el RUT con o sin puntos (12.345.678-9 o 12345678-9); el servicio lo guarda sin puntos.
         @NotBlank(message = "El RUT es obligatorio")
         @Pattern(regexp = "^\\s*\\d{1,2}\\.?\\d{3}\\.?\\d{3}-[\\dkK]\\s*$", message = "Formato de RUT inválido (ej: 12345678-9)")

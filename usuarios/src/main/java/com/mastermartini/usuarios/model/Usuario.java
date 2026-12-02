@@ -2,6 +2,8 @@ package com.mastermartini.usuarios.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 // Entidad que representa la tabla "usuarios" en MySQL: cada objeto Usuario es una fila.
 // Hibernate crea o actualiza la tabla automáticamente (spring.jpa.hibernate.ddl-auto=update).
@@ -19,6 +21,9 @@ public class Usuario {
     // @Column: configura la columna (nullable = false equivale a NOT NULL, unique impide repetidos).
     @Column(nullable = false)
     private String nombre;
+
+    @Column(length = 80) // Nullable para conservar usuarios existentes en BD
+    private String nombreNegocio;
 
     @Column(nullable = false, unique = true, length = 12) // Impide RUTs repetidos en BD; se guarda sin puntos y con K mayúscula
     private String rut;
@@ -45,6 +50,16 @@ public class Usuario {
     @Column(nullable = false)
     private boolean planPro = false;
 
+    // Intereses de la encuesta guardados en tabla aparte.
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "usuario_encuesta_intereses", joinColumns = @JoinColumn(name = "usuario_id"))
+    @OrderColumn(name = "orden")
+    @Column(name = "interes", nullable = false)
+    private List<String> encuestaIntereses = new ArrayList<>();
+
+    private String encuestaNivel; // Nivel declarado en la encuesta (nullable)
+    private String encuestaUbicacion; // Ubicación declarada en la encuesta (nullable)
+
     // Se llenan solo cuando el usuario pide recuperar su contraseña
     private String codigoRecuperacion;
     private LocalDateTime codigoExpira;
@@ -54,10 +69,11 @@ public class Usuario {
     }
 
     // Constructor con todos los datos, usado al registrar y en DataSeeder (el id lo genera MySQL).
-    public Usuario(String nombre, String rut, String correo, String telefono,
+    public Usuario(String nombre, String nombreNegocio, String rut, String correo, String telefono,
                    String rubro, String personasNegocio, String password,
                    Rol rol, boolean planPro) {
         this.nombre = nombre;
+        this.nombreNegocio = nombreNegocio;
         this.rut = rut;
         this.correo = correo;
         this.telefono = telefono;
@@ -74,6 +90,9 @@ public class Usuario {
 
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public String getNombreNegocio() { return nombreNegocio; }
+    public void setNombreNegocio(String nombreNegocio) { this.nombreNegocio = nombreNegocio; }
 
     public String getRut() { return rut; }
     public void setRut(String rut) { this.rut = rut; }
@@ -98,6 +117,14 @@ public class Usuario {
 
     public boolean isPlanPro() { return planPro; }
     public void setPlanPro(boolean planPro) { this.planPro = planPro; }
+
+    public List<String> getEncuestaIntereses() { return encuestaIntereses; }
+
+    public String getEncuestaNivel() { return encuestaNivel; }
+    public void setEncuestaNivel(String encuestaNivel) { this.encuestaNivel = encuestaNivel; }
+
+    public String getEncuestaUbicacion() { return encuestaUbicacion; }
+    public void setEncuestaUbicacion(String encuestaUbicacion) { this.encuestaUbicacion = encuestaUbicacion; }
 
     public String getCodigoRecuperacion() { return codigoRecuperacion; }
     public void setCodigoRecuperacion(String codigoRecuperacion) { this.codigoRecuperacion = codigoRecuperacion; }

@@ -197,12 +197,16 @@ header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); 
 | POST   | `/restablecer`       | Público | 200 |
 | GET    | `/{id}`              | El propio usuario, VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}`              | El propio usuario o ADMINISTRADOR | 200 |
+| PUT    | `/{id}/encuesta`     | El propio usuario (`403` si no) | 200 |
 | GET    | `/` (opcional `?rol=CLIENTE`) | VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/plan-pro`     | VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/rol`          | ADMINISTRADOR (no puede cambiar su propio rol) | 200 |
 | DELETE | `/{id}`              | ADMINISTRADOR (no puede eliminar su propia cuenta) | 204 |
 
 Detalles:
+- Campos del usuario en respuestas (`UsuarioResponse`, `SesionResponse` y listado `GET /api/usuarios`): `id`, `nombre`, `nombreNegocio`, `rut`, `correo`, `telefono`, `rubro`, `personasNegocio`, `rol`, `planPro`, `encuestaIntereses`, `encuestaNivel` y `encuestaUbicacion` (más `token` en registro/login).
+- `nombreNegocio` es obligatorio al registrarse y al editar perfil (2 a 80 caracteres); los usuarios previos en BD quedan con `nombreNegocio` en `null`.
+- `PUT /api/usuarios/{id}/encuesta` recibe `{"intereses": [...], "nivel": "...", "ubicacion": "..."}` (`encuestaIntereses` se guarda en `usuario_encuesta_intereses`; `encuestaNivel` y `encuestaUbicacion` son opcionales/nullable).
 - El correo se guarda y busca en minúsculas y sin espacios; el RUT sin puntos y con la `K` en mayúscula.
 - `/recuperar` responde lo mismo exista o no el correo. El código (6 dígitos, dura 10 minutos)
   se muestra en la consola del servidor, porque no hay envío real de correos.
@@ -426,12 +430,12 @@ progreso se mantiene aunque el usuario cambie de celular.
 
 ## Usuarios de prueba
 
-Se crean automáticamente la primera vez que se inicia `usuarios` (si la tabla está vacía).
+Se crean automáticamente la primera vez que se inicia `usuarios` (si la tabla está vacía). Si las cuentas de prueba ya existían sin `nombreNegocio` (por ejemplo en una base existente), `DataSeeder` lo completa de forma idempotente sin pisar cambios previos.
 Contraseña de todos: **`Demo1234`**
 
-| Id | Nombre           | Correo                   | RUT        | Rol           | Plan Pro |
-|----|------------------|--------------------------|------------|---------------|----------|
-| 1  | Carlos Mendoza   | cliente@example.com      | 11111111-1 | CLIENTE       | No |
-| 2  | Chef Marco Rossi | instructor@example.com   | 22222222-2 | INSTRUCTOR    | Sí |
-| 3  | Sofía Valdés     | ventas@example.com       | 15482930-K | VENTAS        | Sí |
-| 4  | Admin Sistema    | admin@example.com        | 18765432-7 | ADMINISTRADOR | Sí |
+| Id | Nombre           | Negocio            | Correo                   | RUT        | Rol           | Plan Pro |
+|----|------------------|--------------------|--------------------------|------------|---------------|----------|
+| 1  | Carlos Mendoza   | Panadería El Trigo | cliente@example.com      | 11111111-1 | CLIENTE       | No |
+| 2  | Chef Marco Rossi | Atelier Rossi      | instructor@example.com   | 22222222-2 | INSTRUCTOR    | Sí |
+| 3  | Sofía Valdés     | Master Martini B2B | ventas@example.com       | 15482930-K | VENTAS        | Sí |
+| 4  | Admin Sistema    | Master Martini Chile | admin@example.com      | 18765432-7 | ADMINISTRADOR | Sí |

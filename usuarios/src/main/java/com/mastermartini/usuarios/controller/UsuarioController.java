@@ -85,6 +85,15 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.actualizarPerfil(id, req, solicitanteId));
     }
 
+    // Guarda la encuesta de bienvenida; solo el mismo usuario.
+    @PutMapping("/{id}/encuesta")
+    public ResponseEntity<UsuarioResponse> guardarEncuesta(
+            @PathVariable Long id,
+            @RequestBody EncuestaRequest req,
+            @RequestHeader("X-Usuario-Id") Long solicitanteId) {
+        return ResponseEntity.ok(usuarioService.guardarEncuesta(id, req, solicitanteId));
+    }
+
     // Lista todos los usuarios o los filtra opcionalmente por rol (ej: /api/usuarios?rol=CLIENTE).
     // @RequestParam(required = false): lee el parámetro ?rol= de la URL; si no viene, queda en null.
     @GetMapping

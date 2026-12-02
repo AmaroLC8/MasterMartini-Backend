@@ -2,6 +2,7 @@ package com.mastermartini.usuarios.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 // Datos que la app envía para editar el perfil (PUT /api/usuarios/{id}).
 // El correo, el RUT, el rol y el Plan Pro no se pueden cambiar desde aquí.
@@ -11,6 +12,10 @@ import jakarta.validation.constraints.Pattern;
 public record ActualizarPerfilRequest(
         @NotBlank(message = "El nombre es obligatorio")
         String nombre,
+
+        @NotBlank(message = "El nombre del negocio es obligatorio")
+        @Size(min = 2, max = 80, message = "El nombre del negocio debe tener entre 2 y 80 caracteres")
+        String nombreNegocio,
 
         @NotBlank(message = "El teléfono es obligatorio")
         @Pattern(regexp = "^9\\d{8}$", message = "El teléfono debe tener 9 dígitos y empezar con 9")

@@ -8,12 +8,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 
 // Carga los usuarios iniciales en la base de datos si aún no existen registros.
 // @Component: registra la clase en Spring para que la cree e inyecte sus dependencias.
 // Al implementar CommandLineRunner, Spring ejecuta el método run() una vez, apenas arranca la aplicación.
 @Component
 public class DataSeeder implements CommandLineRunner {
+
+    // Nombres de negocio por defecto para las 4 cuentas de prueba.
+    private static final Map<String, String> NEGOCIOS_PRUEBA = Map.of(
+            "cliente@example.com", "Panadería El Trigo",
+            "instructor@example.com", "Atelier Rossi",
+            "ventas@example.com", "Master Martini B2B",
+            "admin@example.com", "Master Martini Chile"
+    );
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
@@ -24,22 +33,38 @@ public class DataSeeder implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // Inserta en orden los 4 usuarios de demostración (ids 1 a 4), todos con la contraseña Demo1234 encriptada.
-    // @Override: indica que este método implementa el run() de CommandLineRunner.
+    // Inserta los 4 usuarios de prueba si la tabla está vacía y completa sus nombres de negocio si faltan.
     @Override
     public void run(String... args) {
         if (usuarioRepository.count() == 0) {
             String passwordEncriptada = passwordEncoder.encode("Demo1234");
             usuarioRepository.saveAll(List.of(
-                    new Usuario("Carlos Mendoza", "11111111-1", "cliente@example.com", "912345678",
-                            "Panadería", "2 a 5 personas", passwordEncriptada, Rol.CLIENTE, false),
-                    new Usuario("Chef Marco Rossi", "22222222-2", "instructor@example.com", "923456789",
-                            "Chocolatería", "Master Martini", passwordEncriptada, Rol.INSTRUCTOR, true),
-                    new Usuario("Sofía Valdés", "15482930-K", "ventas@example.com", "934567890",
-                            "Comercial B2B", "Master Martini", passwordEncriptada, Rol.VENTAS, true),
-                    new Usuario("Admin Sistema", "18765432-7", "admin@example.com", "945678901",
-                            "Administración", "Master Martini", passwordEncriptada, Rol.ADMINISTRADOR, true)
+                    new Usuario("Carlos Mendoza", NEGOCIOS_PRUEBA.get("cliente@example.com"), "11111111-1",
+                            "cliente@example.com", "912345678", "Panadería", "2 a 5 personas",
+                            passwordEncriptada, Rol.CLIENTE, false),
+                    new Usuario("Chef Marco Rossi", NEGOCIOS_PRUEBA.get("instructor@example.com"), "22222222-2",
+                            "instructor@example.com", "923456789", "Chocolatería", "Master Martini",
+                            passwordEncriptada, Rol.INSTRUCTOR, true),
+                    new Usuario("Sofía Valdés", NEGOCIOS_PRUEBA.get("ventas@example.com"), "15482930-K",
+                            "ventas@example.com", "934567890", "Comercial B2B", "Master Martini",
+                            passwordEncriptada, Rol.VENTAS, true),
+                    new Usuario("Admin Sistema", NEGOCIOS_PRUEBA.get("admin@example.com"), "18765432-7",
+                            "admin@example.com", "945678901", "Administración", "Master Martini",
+                            passwordEncriptada, Rol.ADMINISTRADOR, true)
             ));
         }
+        completarNombresNegocioPrueba();
+    }
+
+    // Completa nombreNegocio en las 4 cuentas de prueba si está vacío (idempotente para BD existente).
+    private void completarNombresNegocioPrueba() {
+        NEGOCIOS_PRUEBA.forEach((correo, negocio) ->
+                usuarioRepository.findByCorreo(correo)
+                        .filter(u -> u.getNombreNegocio() == null || u.getNombreNegocio().isBlank())
+                        .ifPresent(u -> {
+                            u.setNombreNegocio(negocio);
+                            usuarioRepository.save(u);
+                        })
+        );
     }
 }

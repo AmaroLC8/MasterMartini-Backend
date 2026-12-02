@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -43,7 +44,7 @@ public class UsuarioService {
     }
 
     // Registra un nuevo usuario con rol CLIENTE y sin Plan Pro; responde 409 si el correo o el RUT ya existen.
-    // Devuelve también el token, porque la app deja la sesión iniciada después de registrarse.
+    @Transactional
     public SesionResponse registrar(RegistroRequest req) {
         String correo = normalizarCorreo(req.correo());
         String rut = normalizarRut(req.rut());
@@ -56,6 +57,7 @@ public class UsuarioService {
         }
         Usuario nuevo = new Usuario(
                 req.nombre(),
+                req.nombreNegocio(),
                 rut,
                 correo,
                 req.telefono(),
@@ -70,7 +72,7 @@ public class UsuarioService {
     }
 
     // Autentica con correo o RUT y contraseña y devuelve los datos con el token JWT.
-    // Responde 401 con el mismo mensaje si falla cualquiera de los dos, para no revelar si el usuario existe.
+    @Transactional(readOnly = true)
     public SesionResponse login(LoginRequest req) {
         // Primero se busca como correo y, si no aparece, como RUT.
         Usuario usuario = usuarioRepository.findByCorreo(normalizarCorreo(req.usuario()))
@@ -109,6 +111,7 @@ public class UsuarioService {
 
     // Valida el código de recuperación y su vigencia para restablecer la contraseña del usuario; no requiere autenticación.
     // Correo inexistente, código incorrecto y código vencido responden el mismo 400, para no revelar qué correos existen.
+    @Transactional
     public void restablecer(RestablecerRequest req) {
         Usuario usuario = usuarioRepository.findByCorreo(normalizarCorreo(req.correo()))
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, CODIGO_INVALIDO));
@@ -128,6 +131,7 @@ public class UsuarioService {
     }
 
     // Obtiene los datos de un usuario por su ID; solo permitido para el propio usuario, VENTAS o ADMINISTRADOR.
+    @Transactional(readOnly = true)
     public UsuarioResponse obtenerPorId(Long id, Long solicitanteId) {
         Usuario usuario = buscarUsuarioPorId(id);
         if (!id.equals(solicitanteId)) {
@@ -136,7 +140,8 @@ public class UsuarioService {
         return UsuarioResponse.desdeEntidad(usuario);
     }
 
-    // Actualiza nombre, teléfono, rubro y personas del negocio de un usuario; solo permitido para el propio usuario o ADMINISTRADOR.
+    // Actualiza perfil de un usuario; solo permitido para el propio usuario o ADMINISTRADOR.
+    @Transactional
     public UsuarioResponse actualizarPerfil(Long id, ActualizarPerfilRequest req, Long solicitanteId) {
         Usuario usuario = buscarUsuarioPorId(id);
         if (!id.equals(solicitanteId)) {
@@ -144,6 +149,7 @@ public class UsuarioService {
         }
 
         usuario.setNombre(req.nombre());
+        usuario.setNombreNegocio(req.nombreNegocio());
         usuario.setTelefono(req.telefono());
         usuario.setRubro(req.rubro());
         usuario.setPersonasNegocio(req.personasNegocio());
@@ -151,7 +157,24 @@ public class UsuarioService {
         return UsuarioResponse.desdeEntidad(usuarioRepository.save(usuario));
     }
 
+    // Guarda la encuesta de bienvenida; solo el mismo usuario puede modificarla.
+    @Transactional
+    public UsuarioResponse guardarEncuesta(Long id, EncuestaRequest req, Long solicitanteId) {
+        if (solicitanteId == null || !id.equals(solicitanteId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, SIN_PERMISO);
+        }
+        Usuario usuario = buscarUsuarioPorId(id);
+        List<String> interesesLimpios = req.intereses() == null ? List.of()
+                : req.intereses().stream().filter(s -> s != null && !s.isBlank()).map(String::trim).toList();
+        usuario.getEncuestaIntereses().clear();
+        usuario.getEncuestaIntereses().addAll(interesesLimpios);
+        usuario.setEncuestaNivel(normalizarTextoOpcional(req.nivel()));
+        usuario.setEncuestaUbicacion(normalizarTextoOpcional(req.ubicacion()));
+        return UsuarioResponse.desdeEntidad(usuarioRepository.save(usuario));
+    }
+
     // Lista todos los usuarios o los filtra por rol; solo permitido para VENTAS o ADMINISTRADOR.
+    @Transactional(readOnly = true)
     public List<UsuarioResponse> listar(Rol rolFiltro, Long solicitanteId) {
         verificarRol(solicitanteId, Rol.VENTAS, Rol.ADMINISTRADOR);
         List<Usuario> usuarios = (rolFiltro == null)
@@ -161,6 +184,7 @@ public class UsuarioService {
     }
 
     // Activa o desactiva el Plan Pro de un usuario; solo permitido para VENTAS o ADMINISTRADOR.
+    @Transactional
     public UsuarioResponse cambiarPlanPro(Long id, PlanProRequest req, Long solicitanteId) {
         verificarRol(solicitanteId, Rol.VENTAS, Rol.ADMINISTRADOR);
         Usuario usuario = buscarUsuarioPorId(id);
@@ -168,8 +192,8 @@ public class UsuarioService {
         return UsuarioResponse.desdeEntidad(usuarioRepository.save(usuario));
     }
 
-    // Cambia el rol de un usuario; solo permitido para ADMINISTRADOR y nunca sobre su propia cuenta
-    // (así el sistema no se queda sin administradores por error).
+    // Cambia el rol de un usuario; solo permitido para ADMINISTRADOR y nunca sobre su propia cuenta.
+    @Transactional
     public UsuarioResponse cambiarRol(Long id, CambiarRolRequest req, Long solicitanteId) {
         verificarRol(solicitanteId, Rol.ADMINISTRADOR);
         if (id.equals(solicitanteId)) {
@@ -181,6 +205,7 @@ public class UsuarioService {
     }
 
     // Elimina un usuario; solo permitido para ADMINISTRADOR y nunca sobre su propia cuenta.
+    @Transactional
     public void eliminar(Long id, Long solicitanteId) {
         verificarRol(solicitanteId, Rol.ADMINISTRADOR);
         if (id.equals(solicitanteId)) {
@@ -188,6 +213,11 @@ public class UsuarioService {
         }
         Usuario usuario = buscarUsuarioPorId(id); // Responde 404 si no existe
         usuarioRepository.delete(usuario);
+    }
+
+    // Convierte cadenas vacías o nulas en null para columnas opcionales.
+    private String normalizarTextoOpcional(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
     }
 
     // Busca un usuario por ID o responde 404 si no existe.

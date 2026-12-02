@@ -3,31 +3,41 @@ package com.mastermartini.usuarios.dto;
 import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 
+import java.util.List;
+
 // Datos del usuario que se devuelven a la app en formato JSON.
 // No incluye la contraseña ni el código de recuperación, que nunca deben salir del servidor.
 public record UsuarioResponse(
         Long id,
         String nombre,
+        String nombreNegocio,
         String rut,
         String correo,
         String telefono,
         String rubro,
         String personasNegocio,
         Rol rol,
-        boolean planPro
+        boolean planPro,
+        List<String> encuestaIntereses,
+        String encuestaNivel,
+        String encuestaUbicacion
 ) {
     // Convierte la entidad de la base de datos (Usuario) en la respuesta que ve la app.
     public static UsuarioResponse desdeEntidad(Usuario u) {
         return new UsuarioResponse(
                 u.getId(),
                 u.getNombre(),
+                u.getNombreNegocio(),
                 u.getRut(),
                 u.getCorreo(),
                 u.getTelefono(),
                 u.getRubro(),
                 u.getPersonasNegocio(),
                 u.getRol(),
-                u.isPlanPro()
+                u.isPlanPro(),
+                u.getEncuestaIntereses() == null ? List.of() : List.copyOf(u.getEncuestaIntereses()),
+                u.getEncuestaNivel(),
+                u.getEncuestaUbicacion()
         );
     }
 }
