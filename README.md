@@ -199,6 +199,7 @@ header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); 
 | PUT    | `/{id}`              | El propio usuario o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/encuesta`     | El propio usuario (`403` si no) | 200 |
 | GET    | `/` (opcional `?rol=CLIENTE`) | VENTAS o ADMINISTRADOR | 200 |
+| GET    | `/indicadores`       | VENTAS o ADMINISTRADOR (`403` el resto) | 200 |
 | PUT    | `/{id}/plan-pro`     | VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/rol`          | ADMINISTRADOR (no puede cambiar su propio rol) | 200 |
 | DELETE | `/yo`                | El propio usuario (con token). Un ADMINISTRADOR no puede (`400`) | 204 |
@@ -225,6 +226,23 @@ Detalles:
   (`503 "No pudimos eliminar la cuenta ahora, inténtalo más tarde"`).
 - `usuarios` encuentra a `interacciones` con `interacciones.url=${INTERACCIONES_URL:http://localhost:9093}`
   (en Docker, `INTERACCIONES_URL=http://interacciones:9093`).
+- **Indicadores (`GET /api/usuarios/indicadores`)** para el panel de Admin y Ventas. Ejemplo:
+  ```json
+  {
+    "totalClientes": 12,
+    "clientesNuevos30Dias": 3,
+    "clientesPorRubro": {"Chocolatería": 4, "Panadería": 8},
+    "planesProActivos": 5,
+    "planesProPorVencer": 1,
+    "planesProPorMotivo": {"COMPRAS": 4, "PAGO": 1}
+  }
+  ```
+  - `totalClientes`, `clientesNuevos30Dias` y `clientesPorRubro` cuentan solo usuarios con rol `CLIENTE`
+    (rubros en orden alfabético).
+  - `clientesNuevos30Dias` usa `fechaRegistro` (hora de Chile), que se guarda al registrarse; los usuarios antiguos y las
+    cuentas de prueba quedan con `fechaRegistro` en `null` y no cuentan como nuevos.
+  - `planesProActivos` cuenta todos los usuarios con Plan Pro vigente; `planesProPorVencer` los vigentes cuyo
+    `planProHasta` cae en los próximos 7 días; `planesProPorMotivo` reparte los vigentes por motivo (siempre trae ambas claves).
 - El correo se guarda y busca en minúsculas y sin espacios; el RUT sin puntos y con la `K` en mayúscula.
 - `/recuperar` responde lo mismo exista o no el correo. El código (6 dígitos, dura 10 minutos)
   se muestra en la consola del servidor, porque no hay envío real de correos.
@@ -365,6 +383,7 @@ Todos necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`
 | Método | Ruta | Permiso | Respuesta OK |
 |--------|------|---------|--------------|
 | POST   | `/inscripciones` (body `{"cursoId": 4}`) | Cualquier usuario. Si el curso no es gratis, necesita Plan Pro | 201 |
+| GET    | `/inscripciones/indicadores` | VENTAS o ADMINISTRADOR (`403` el resto) | 200 |
 | GET    | `/inscripciones/usuario/{usuarioId}` | El mismo usuario o ADMINISTRADOR | 200 |
 | PUT    | `/inscripciones/{id}/lecciones` (body `{"modulo": 0, "leccion": 2, "completada": true}`) | El dueño de la inscripción. En cursos no gratis, Plan Pro vigente (salvo la lección `0-0`) | 200 |
 | DELETE | `/inscripciones/{id}` | El dueño o ADMINISTRADOR | 204 |
@@ -376,6 +395,23 @@ Respuesta: `{id, usuarioId, cursoId, cursoTitulo, fechaInscripcion, leccionesCom
 - `leccionesCompletadas` guarda cada lección como `"modulo-leccion"` con posiciones desde 0
   (ej. `"0-2"` = tercera lección del primer módulo). `modulo` y `leccion` deben ser 0 o mayores.
 - `cursoTitulo` se guarda al inscribirse, para mostrar "mis cursos" sin llamar a `cursos`.
+- **Indicadores (`GET /api/inscripciones/indicadores`)** para el panel de Admin y Ventas. Ejemplo:
+  ```json
+  {
+    "totalInscripciones": 9,
+    "cursosCompletados": 2,
+    "porCurso": [
+      {"cursoId": 1, "titulo": "Chocolatería desde cero: templado y bombones", "inscritos": 5, "completados": 2},
+      {"cursoId": 4, "titulo": "Hojaldre y croissants de vitrina", "inscritos": 4, "completados": 0}
+    ],
+    "preguntasSinResponder": 3
+  }
+  ```
+  - Un curso está **completado** cuando la inscripción tiene marcadas todas sus lecciones (`"modulo-leccion"`).
+    La cantidad de lecciones y el título se piden a `cursos` **una sola vez** (`GET /api/cursos`, el listado completo).
+  - `porCurso` va del curso con más inscritos al con menos. `cursosCompletados` es la suma de `completados`.
+  - Si `cursos` no responde, igual se devuelven los totales y `porCurso` con `"titulo": "Curso <id>"` y `completados` en `0`
+    (sin las lecciones del curso no se puede saber si está completo).
 - **Plan Pro vencido:** al marcar o desmarcar una lección de un curso que no es gratis, si el usuario no tiene Plan Pro
   vigente (y no es `ADMINISTRADOR` ni `INSTRUCTOR`) responde
   `403 "Tu Plan Pro venció. Renuévalo para continuar este curso; tu avance quedó guardado"`. La lección `"0-0"`
@@ -411,6 +447,7 @@ Todos necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`
 | GET    | `/solicitudes/mias` | Cualquier usuario (solo las suyas, la más nueva primero) | 200 |
 | GET    | `/solicitudes` (opcional `?estado=NUEVA`) | VENTAS o ADMINISTRADOR. Primero las `NUEVA` y después de la más nueva a la más antigua | 200 |
 | PUT    | `/solicitudes/{id}/estado` (body `{"estado": "CONTACTADO"}`) | VENTAS o ADMINISTRADOR | 200 |
+| GET    | `/solicitudes/indicadores` | VENTAS o ADMINISTRADOR (`403` el resto) | 200 |
 
 Body de `POST`:
 
@@ -420,6 +457,19 @@ Body de `POST`:
 
 - `productoNombre`, `cantidad` y `comuna` son obligatorios; `productoId` y `comentario` (máx. 500) son opcionales.
 - `clienteNombre`, `clienteCorreo` y `clienteTelefono` **no vienen en el body**: se piden a `usuarios` con el id del token.
+- **Indicadores (`GET /api/solicitudes/indicadores`)** para el panel de Admin y Ventas. Ejemplo:
+  ```json
+  {
+    "porEstado": {"NUEVA": 4, "CONTACTADO": 2, "CERRADA": 6},
+    "ultimos30Dias": 5,
+    "productosMasCotizados": [
+      {"producto": "Gran Master Hoja", "cantidad": 3},
+      {"producto": "Chocolate Ariba", "cantidad": 2}
+    ]
+  }
+  ```
+  - `porEstado` siempre trae los 3 estados (con `0` si no hay). `ultimos30Dias` cuenta por `fechaCreacion`.
+  - `productosMasCotizados`: top 5 por cantidad de solicitudes, agrupando por `productoNombre` (empate: orden alfabético).
 - Toda solicitud parte en `NUEVA`. `estado` puede ser `NUEVA`, `CONTACTADO` o `CERRADA`.
 - Al cambiar el estado se guardan `atendidaPor` (nombre del vendedor) y `fechaActualizacion`.
 - Errores: `403 "No tienes permiso para realizar esta acción"` (listar o cambiar estado sin ser VENTAS/ADMINISTRADOR),

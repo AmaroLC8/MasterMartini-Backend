@@ -72,6 +72,8 @@ public class Usuario {
     private LocalDateTime privacidadAceptadaEn; // Cuándo aceptó la política de privacidad (nullable en usuarios antiguos)
     private String versionPrivacidad; // Versión de la política que aceptó, ej: "1.0" (nullable)
 
+    private LocalDateTime fechaRegistro; // Cuándo se registró (hora de Chile); null en usuarios antiguos
+
     // Se llenan solo cuando el usuario pide recuperar su contraseña
     private String codigoRecuperacion;
     private LocalDateTime codigoExpira;
@@ -177,6 +179,9 @@ public class Usuario {
 
     public String getVersionPrivacidad() { return versionPrivacidad; }
     public void setVersionPrivacidad(String versionPrivacidad) { this.versionPrivacidad = versionPrivacidad; }
+
+    public LocalDateTime getFechaRegistro() { return fechaRegistro; }
+    public void setFechaRegistro(LocalDateTime fechaRegistro) { this.fechaRegistro = fechaRegistro; }
 
     public LocalDateTime getCodigoExpira() { return codigoExpira; }
     public void setCodigoExpira(LocalDateTime codigoExpira) { this.codigoExpira = codigoExpira; }

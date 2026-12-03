@@ -3,6 +3,8 @@ package com.mastermartini.interacciones.service;
 import com.mastermartini.interacciones.client.UsuariosClient;
 import com.mastermartini.interacciones.client.UsuariosClient.UsuarioRemoto;
 import com.mastermartini.interacciones.dto.CambiarEstadoRequest;
+import com.mastermartini.interacciones.dto.IndicadoresSolicitudesResponse;
+import com.mastermartini.interacciones.dto.IndicadoresSolicitudesResponse.ProductoCotizado;
 import com.mastermartini.interacciones.dto.SolicitudRequest;
 import com.mastermartini.interacciones.dto.SolicitudResponse;
 import com.mastermartini.interacciones.exception.ApiException;
@@ -16,7 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // Lógica de las solicitudes de cotización: crear, ver las propias, listar (ventas) y cambiar estado.
 // @Service: Spring crea una instancia y la inyecta en el controlador.
@@ -72,6 +77,35 @@ public class SolicitudService {
                 .sorted(Comparator.comparing((Solicitud s) -> s.getEstado() != EstadoSolicitud.NUEVA))
                 .map(SolicitudResponse::desdeEntidad)
                 .toList();
+    }
+
+    // Indicadores para el panel (VENTAS/ADMINISTRADOR): por estado, últimos 30 días y top 5 de productos.
+    @Transactional(readOnly = true)
+    public IndicadoresSolicitudesResponse indicadores(Long solicitanteId) {
+        validarVentas(solicitanteId);
+        List<Solicitud> todas = solicitudRepository.findAll();
+
+        // Parten en 0 para que siempre aparezcan los 3 estados.
+        Map<String, Long> porEstado = new LinkedHashMap<>();
+        for (EstadoSolicitud estado : EstadoSolicitud.values()) {
+            porEstado.put(estado.name(), 0L);
+        }
+        todas.forEach(s -> porEstado.merge(s.getEstado().name(), 1L, Long::sum));
+
+        // Misma hora del servidor con que se guarda fechaCreacion (ver ahora()).
+        LocalDateTime hace30Dias = LocalDateTime.now().minusDays(30);
+        long ultimos30Dias = todas.stream().filter(s -> s.getFechaCreacion().isAfter(hace30Dias)).count();
+
+        // Cuenta solicitudes por nombre de producto y deja las 5 con más (empate: orden alfabético).
+        Map<String, Long> porProducto = new HashMap<>();
+        todas.forEach(s -> porProducto.merge(s.getProductoNombre(), 1L, Long::sum));
+        List<ProductoCotizado> top = porProducto.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .limit(5)
+                .map(e -> new ProductoCotizado(e.getKey(), e.getValue()))
+                .toList();
+
+        return new IndicadoresSolicitudesResponse(porEstado, ultimos30Dias, top);
     }
 
     // Cambia el estado (VENTAS/ADMINISTRADOR) y guarda quién la atendió y cuándo.

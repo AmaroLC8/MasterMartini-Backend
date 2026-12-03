@@ -64,10 +64,17 @@ public class UsuarioController {
         ));
     }
 
-    // Obtiene la información de un usuario específico por su ID.
-    // @GetMapping: atiende peticiones GET; "{id}" es una parte variable de la ruta.
-    // @PathVariable: toma el valor de {id} desde la URL.
+    // Indicadores de clientes y Plan Pro para el panel (solo VENTAS o ADMINISTRADOR).
+    // Va antes que "/{id}"; igual Spring prefiere la ruta fija "/indicadores" sobre "/{id}".
+    // @GetMapping: atiende peticiones GET.
     // @RequestHeader: lee el header X-Usuario-Id, que indica quién hace la petición (para revisar permisos).
+    @GetMapping("/indicadores")
+    public ResponseEntity<IndicadoresUsuariosResponse> indicadores(@RequestHeader("X-Usuario-Id") Long solicitanteId) {
+        return ResponseEntity.ok(usuarioService.indicadores(solicitanteId));
+    }
+
+    // Obtiene la información de un usuario específico por su ID.
+    // "{id}" es una parte variable de la ruta. @PathVariable: toma el valor de {id} desde la URL.
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioResponse> obtenerPorId(
             @PathVariable Long id,

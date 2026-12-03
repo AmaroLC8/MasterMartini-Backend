@@ -21,6 +21,9 @@ public interface PreguntaRepository extends JpaRepository<Pregunta, Long> {
     // (WHERE respuesta IS NULL AND curso_id IN (...) ORDER BY fecha_pregunta ASC)
     List<Pregunta> findByRespuestaIsNullAndCursoIdInOrderByFechaPreguntaAsc(List<Long> cursoIds);
 
+    // Cuenta las preguntas sin respuesta (WHERE respuesta IS NULL).
+    long countByRespuestaIsNull();
+
     // Borra todas las preguntas de un usuario y devuelve cuántas borró.
     long deleteByUsuarioId(Long usuarioId);
 }

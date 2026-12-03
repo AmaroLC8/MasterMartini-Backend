@@ -10,7 +10,10 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 // COMUNICACIÓN ENTRE MICROSERVICIOS (interacciones -> cursos).
 // interacciones no guarda los cursos: viven en el microservicio cursos (puerto 9092).
@@ -22,7 +25,7 @@ import java.util.List;
 //
 // Los endpoints GET de cursos son públicos, por eso no se envía el header X-Usuario-Id.
 // Sin ese header los cursos Plan Pro llegan con los videos en null (contenidoBloqueado); no afecta,
-// porque aquí solo se usan id, título, esGratis e instructorId.
+// porque aquí solo se usan id, título, esGratis, instructorId y la cantidad de lecciones.
 // @Component: registra la clase en Spring para poder inyectarla en los servicios.
 @Component
 public class CursosClient {
@@ -80,5 +83,25 @@ public class CursosClient {
     // Solo los datos que interacciones necesita de la respuesta de cursos.
     // @JsonIgnoreProperties(ignoreUnknown = true): ignora los demás campos del JSON (módulos, lecciones, descripción...).
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record CursoRemoto(Long id, String titulo, boolean esGratis, Long instructorId) {}
+    public record CursoRemoto(Long id, String titulo, boolean esGratis, Long instructorId, List<ModuloRemoto> modulos) {
+
+        // Claves de todas las lecciones del curso en formato "modulo-leccion" (ej. "0-0", "0-1", "1-0").
+        public Set<String> clavesLecciones() {
+            Set<String> claves = new HashSet<>();
+            if (modulos == null) {
+                return claves;
+            }
+            for (int m = 0; m < modulos.size(); m++) {
+                List<Map<String, Object>> lecciones = modulos.get(m).lecciones();
+                for (int l = 0; lecciones != null && l < lecciones.size(); l++) {
+                    claves.add(m + "-" + l);
+                }
+            }
+            return claves;
+        }
+    }
+
+    // De cada módulo solo interesa su lista de lecciones (para contarlas).
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ModuloRemoto(List<Map<String, Object>> lecciones) {}
 }

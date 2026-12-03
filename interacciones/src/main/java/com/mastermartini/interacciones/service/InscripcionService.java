@@ -4,19 +4,28 @@ import com.mastermartini.interacciones.client.CursosClient;
 import com.mastermartini.interacciones.client.CursosClient.CursoRemoto;
 import com.mastermartini.interacciones.client.UsuariosClient;
 import com.mastermartini.interacciones.client.UsuariosClient.UsuarioRemoto;
+import com.mastermartini.interacciones.dto.IndicadoresInscripcionesResponse;
+import com.mastermartini.interacciones.dto.IndicadoresInscripcionesResponse.CursoIndicador;
 import com.mastermartini.interacciones.dto.InscripcionRequest;
 import com.mastermartini.interacciones.dto.InscripcionResponse;
 import com.mastermartini.interacciones.dto.ProgresoLeccionRequest;
 import com.mastermartini.interacciones.exception.ApiException;
 import com.mastermartini.interacciones.model.Inscripcion;
 import com.mastermartini.interacciones.repository.InscripcionRepository;
+import com.mastermartini.interacciones.repository.PreguntaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 // Lógica de negocio de las inscripciones: inscribirse, ver mis cursos, marcar progreso y anular.
 // Consulta a los microservicios cursos y usuarios para validar el curso, el Plan Pro y los permisos.
@@ -31,13 +40,15 @@ public class InscripcionService {
     private static final String LECCION_MUESTRA = "0-0"; // Primera lección: muestra gratis de los cursos Pro
 
     private final InscripcionRepository inscripcionRepository;
+    private final PreguntaRepository preguntaRepository;
     private final UsuariosClient usuariosClient;
     private final CursosClient cursosClient;
 
-    // Spring entrega el repositorio y los clientes por el constructor (inyección de dependencias).
-    public InscripcionService(InscripcionRepository inscripcionRepository,
+    // Spring entrega los repositorios y los clientes por el constructor (inyección de dependencias).
+    public InscripcionService(InscripcionRepository inscripcionRepository, PreguntaRepository preguntaRepository,
                               UsuariosClient usuariosClient, CursosClient cursosClient) {
         this.inscripcionRepository = inscripcionRepository;
+        this.preguntaRepository = preguntaRepository;
         this.usuariosClient = usuariosClient;
         this.cursosClient = cursosClient;
     }
@@ -120,6 +131,45 @@ public class InscripcionService {
         if (!curso.esGratis() && !usuariosClient.obtenerUsuario(solicitanteId).tieneAccesoPlanPro()) {
             throw new ApiException(HttpStatus.FORBIDDEN, PLAN_VENCIDO);
         }
+    }
+
+    // Indicadores para el panel (VENTAS/ADMINISTRADOR): totales, completados por curso y preguntas sin responder.
+    // Los cursos se piden a cursos una sola vez (listado completo); si no responde, título "Curso <id>" y 0 completados.
+    @Transactional(readOnly = true)
+    public IndicadoresInscripcionesResponse indicadores(Long solicitanteId) {
+        UsuarioRemoto usuario = usuariosClient.obtenerUsuario(solicitanteId);
+        if (!usuario.esAdministrador() && !"VENTAS".equals(usuario.rol())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, SIN_PERMISO);
+        }
+
+        Map<Long, CursoRemoto> cursos = new HashMap<>();
+        try {
+            cursosClient.listarCursos().forEach(c -> cursos.put(c.id(), c));
+        } catch (ApiException ex) {
+            // cursos no responde: se siguen calculando los totales sin títulos ni lecciones.
+        }
+
+        // Agrupa las inscripciones por curso (TreeMap: ordenadas por id de curso).
+        Map<Long, List<Inscripcion>> porCursoId = new TreeMap<>();
+        List<Inscripcion> todas = inscripcionRepository.findAll();
+        todas.forEach(i -> porCursoId.computeIfAbsent(i.getCursoId(), k -> new ArrayList<>()).add(i));
+
+        List<CursoIndicador> porCurso = new ArrayList<>();
+        porCursoId.forEach((cursoId, inscripciones) -> {
+            CursoRemoto curso = cursos.get(cursoId);
+            String titulo = curso != null ? curso.titulo() : "Curso " + cursoId;
+            // Completado = tiene marcadas todas las lecciones del curso (sin datos del curso no se puede saber).
+            Set<String> lecciones = curso != null ? curso.clavesLecciones() : Set.of();
+            long completadosCurso = lecciones.isEmpty() ? 0
+                    : inscripciones.stream().filter(i -> i.getLeccionesCompletadas().containsAll(lecciones)).count();
+            porCurso.add(new CursoIndicador(cursoId, titulo, inscripciones.size(), completadosCurso));
+        });
+        // sort es estable: el de más inscritos primero y, si empatan, por id de curso.
+        porCurso.sort(Comparator.comparingLong(CursoIndicador::inscritos).reversed());
+
+        long totalCompletados = porCurso.stream().mapToLong(CursoIndicador::completados).sum();
+        return new IndicadoresInscripcionesResponse(todas.size(), totalCompletados, porCurso,
+                preguntaRepository.countByRespuestaIsNull());
     }
 
     // Busca una inscripción por id o responde 404 si no existe.

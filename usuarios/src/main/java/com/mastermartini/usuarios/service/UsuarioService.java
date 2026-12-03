@@ -18,9 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 // Contiene la lógica de negocio de los usuarios: registro, login, recuperación de contraseña,
 // perfil y administración (Plan Pro, roles y eliminación). El controlador solo llama a estos métodos.
@@ -82,6 +86,7 @@ public class UsuarioService {
                 false
         );
         nuevo.aceptarPrivacidad(); // Guarda la fecha y la versión "1.0"
+        nuevo.setFechaRegistro(LocalDateTime.now(Usuario.ZONA_CHILE).truncatedTo(ChronoUnit.SECONDS));
         Usuario guardado = usuarioRepository.save(nuevo);
         return crearSesion(guardado);
     }
@@ -222,6 +227,39 @@ public class UsuarioService {
             usuario.setPlanProAntiguo(false); // Así la migración no lo vuelve a activar
         }
         return UsuarioResponse.desdeEntidad(usuarioRepository.save(usuario));
+    }
+
+    // Indicadores de clientes y Plan Pro para el panel; solo VENTAS o ADMINISTRADOR.
+    @Transactional(readOnly = true)
+    public IndicadoresUsuariosResponse indicadores(Long solicitanteId) {
+        verificarRol(solicitanteId, Rol.VENTAS, Rol.ADMINISTRADOR);
+        List<Usuario> todos = usuarioRepository.findAll();
+        List<Usuario> clientes = todos.stream().filter(u -> u.getRol() == Rol.CLIENTE).toList();
+        List<Usuario> conPlan = todos.stream().filter(Usuario::tienePlanProVigente).toList();
+
+        // Nuevos: con fecha de registro dentro de los últimos 30 días.
+        LocalDateTime hace30Dias = LocalDateTime.now(Usuario.ZONA_CHILE).minusDays(30);
+        long nuevos = clientes.stream()
+                .filter(u -> u.getFechaRegistro() != null && u.getFechaRegistro().isAfter(hace30Dias))
+                .count();
+
+        // TreeMap: rubros en orden alfabético.
+        Map<String, Long> porRubro = new TreeMap<>();
+        clientes.forEach(u -> porRubro.merge(u.getRubro(), 1L, Long::sum));
+
+        // Por vencer: el último día del plan cae dentro de los próximos 7 días.
+        LocalDate limite = Usuario.hoyEnChile().plusDays(7);
+        long porVencer = conPlan.stream().filter(u -> !u.getPlanProHasta().isAfter(limite)).count();
+
+        // Parten en 0 para que siempre aparezcan COMPRAS y PAGO.
+        Map<String, Long> porMotivo = new LinkedHashMap<>();
+        for (PlanProMotivo motivo : PlanProMotivo.values()) {
+            porMotivo.put(motivo.name(), 0L);
+        }
+        conPlan.stream().filter(u -> u.getPlanProMotivo() != null)
+                .forEach(u -> porMotivo.merge(u.getPlanProMotivo().name(), 1L, Long::sum));
+
+        return new IndicadoresUsuariosResponse(clientes.size(), nuevos, porRubro, conPlan.size(), porVencer, porMotivo);
     }
 
     // Cambia el rol de un usuario; solo permitido para ADMINISTRADOR y nunca sobre su propia cuenta.

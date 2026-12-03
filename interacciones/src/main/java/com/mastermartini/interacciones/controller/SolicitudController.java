@@ -1,6 +1,7 @@
 package com.mastermartini.interacciones.controller;
 
 import com.mastermartini.interacciones.dto.CambiarEstadoRequest;
+import com.mastermartini.interacciones.dto.IndicadoresSolicitudesResponse;
 import com.mastermartini.interacciones.dto.SolicitudRequest;
 import com.mastermartini.interacciones.dto.SolicitudResponse;
 import com.mastermartini.interacciones.model.EstadoSolicitud;
@@ -37,8 +38,14 @@ public class SolicitudController {
         return ResponseEntity.status(HttpStatus.CREATED).body(solicitudService.crear(req, solicitanteId));
     }
 
-    // Solicitudes del usuario, la más nueva primero.
+    // Indicadores para el panel (VENTAS y ADMINISTRADOR). Ruta fija, va antes de las rutas con {id}.
     // @GetMapping: GET.
+    @GetMapping("/indicadores")
+    public ResponseEntity<IndicadoresSolicitudesResponse> indicadores(@RequestHeader("X-Usuario-Id") Long solicitanteId) {
+        return ResponseEntity.ok(solicitudService.indicadores(solicitanteId));
+    }
+
+    // Solicitudes del usuario, la más nueva primero.
     @GetMapping("/mias")
     public ResponseEntity<List<SolicitudResponse>> listarMias(@RequestHeader("X-Usuario-Id") Long solicitanteId) {
         return ResponseEntity.ok(solicitudService.listarMias(solicitanteId));

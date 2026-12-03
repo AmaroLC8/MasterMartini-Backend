@@ -1,5 +1,6 @@
 package com.mastermartini.interacciones.controller;
 
+import com.mastermartini.interacciones.dto.IndicadoresInscripcionesResponse;
 import com.mastermartini.interacciones.dto.InscripcionRequest;
 import com.mastermartini.interacciones.dto.InscripcionResponse;
 import com.mastermartini.interacciones.dto.ProgresoLeccionRequest;
@@ -41,8 +42,14 @@ public class InscripcionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(inscripcionService.inscribir(req, solicitanteId));
     }
 
-    // Lista las inscripciones de un usuario (solo el mismo usuario o un ADMINISTRADOR).
+    // Indicadores para el panel (VENTAS y ADMINISTRADOR). Ruta fija, va antes de las rutas con {id}.
     // @GetMapping: atiende peticiones GET.
+    @GetMapping("/indicadores")
+    public ResponseEntity<IndicadoresInscripcionesResponse> indicadores(@RequestHeader("X-Usuario-Id") Long solicitanteId) {
+        return ResponseEntity.ok(inscripcionService.indicadores(solicitanteId));
+    }
+
+    // Lista las inscripciones de un usuario (solo el mismo usuario o un ADMINISTRADOR).
     // @PathVariable: toma el valor de {usuarioId} desde la URL.
     @GetMapping("/usuario/{usuarioId}")
     public ResponseEntity<List<InscripcionResponse>> listarPorUsuario(
