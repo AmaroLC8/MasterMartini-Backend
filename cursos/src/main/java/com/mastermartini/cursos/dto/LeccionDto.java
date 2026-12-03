@@ -25,6 +25,11 @@ public record LeccionDto(
         return new LeccionDto(l.getTitulo(), l.getDescripcion(), l.getDuracion(), l.getVideoUrl());
     }
 
+    // Copia de la lección sin video (contenido Plan Pro bloqueado).
+    public LeccionDto sinVideo() {
+        return new LeccionDto(titulo, descripcion, duracion, null);
+    }
+
     // Convierte el DTO recibido en una entidad Leccion para guardarla.
     public Leccion aEntidad() {
         return new Leccion(titulo, descripcion, duracion, videoUrl);

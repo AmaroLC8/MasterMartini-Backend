@@ -21,6 +21,8 @@ import java.util.List;
 //         cursos responde {"id": 4, "titulo": "Hojaldre y croissants de vitrina", "esGratis": false, "instructorId": 2, ...}
 //
 // Los endpoints GET de cursos son públicos, por eso no se envía el header X-Usuario-Id.
+// Sin ese header los cursos Plan Pro llegan con los videos en null (contenidoBloqueado); no afecta,
+// porque aquí solo se usan id, título, esGratis e instructorId.
 // @Component: registra la clase en Spring para poder inyectarla en los servicios.
 @Component
 public class CursosClient {

@@ -37,19 +37,29 @@ public class CursoService {
     // @Transactional(readOnly = true): todo el método corre en una sola transacción de solo lectura.
     // Así las listas LAZY (módulos, lecciones, logros) se pueden leer mientras se arma el DTO,
     // sin el error "could not initialize proxy - no Session".
+    // Los cursos Plan Pro llegan con contenidoBloqueado si quien pide no tiene acceso (usuarios se consulta 1 vez).
     @Transactional(readOnly = true)
-    public List<CursoResponse> listar(String categoria, Boolean gratis) {
+    public List<CursoResponse> listar(String categoria, Boolean gratis, Long solicitanteId) {
+        boolean acceso = tieneAccesoPlanPro(solicitanteId);
         return cursoRepository.findAll(Sort.by("id")).stream()
                 .filter(c -> categoria == null || categoria.isBlank() || c.getCategoria().equalsIgnoreCase(categoria))
                 .filter(c -> gratis == null || c.isEsGratis() == gratis)
-                .map(CursoResponse::desdeEntidad)
+                .map(c -> CursoResponse.desdeEntidad(c, acceso))
                 .toList();
     }
 
     // Devuelve el curso completo (con módulos y lecciones) o 404 si no existe. Público.
+    // Si es Plan Pro y quien pide no tiene acceso, llega con contenidoBloqueado.
     @Transactional(readOnly = true)
-    public CursoResponse obtenerPorId(Long id) {
-        return CursoResponse.desdeEntidad(buscarCurso(id));
+    public CursoResponse obtenerPorId(Long id, Long solicitanteId) {
+        Curso curso = buscarCurso(id);
+        // Solo se consulta a usuarios si el curso no es gratis.
+        return CursoResponse.desdeEntidad(curso, curso.isEsGratis() || tieneAccesoPlanPro(solicitanteId));
+    }
+
+    // Anónimo (sin X-Usuario-Id) = sin acceso; si no, se consulta a usuarios (Plan Pro vigente, ADMIN o INSTRUCTOR).
+    private boolean tieneAccesoPlanPro(Long solicitanteId) {
+        return solicitanteId != null && usuariosClient.tieneAccesoPlanPro(solicitanteId);
     }
 
     // Crea un curso; solo INSTRUCTOR o ADMINISTRADOR. El curso queda a nombre de quien lo crea (instructorId).

@@ -234,7 +234,16 @@ Cada curso trae sus módulos y lecciones (Curso → Módulos → Lecciones), con
 modelo `Capacitacion` de la app: `id`, `titulo`, `descripcion`, `categoria`, `nivel`, `esGratis`,
 `instructorId`, `instructor`, `duracionTotal`, `insumoPrincipal`, `videoResumenUrl`, `esVegano`,
 `loQueLograras`, `incluye` y `modulos` (cada módulo: `titulo`, `lecciones`; cada lección:
-`titulo`, `descripcion`, `duracion`, `videoUrl`).
+`titulo`, `descripcion`, `duracion`, `videoUrl`), más `contenidoBloqueado`.
+
+**Contenido de los cursos Plan Pro (`contenidoBloqueado`):**
+- `GET /api/cursos` y `GET /api/cursos/{id}` siguen siendo públicos; si llega un token válido, el gateway agrega
+  `X-Usuario-Id` y `cursos` consulta a `usuarios` (una sola vez por petición) si quien pide tiene acceso:
+  Plan Pro **vigente** (`planPro` ya viene en `false` si venció) o rol `ADMINISTRADOR` o `INSTRUCTOR`. Sin token = sin acceso.
+- Si el curso no es gratis y no hay acceso, llega con `contenidoBloqueado: true` y `videoUrl: null` en todas las lecciones
+  excepto la primera lección del primer módulo (muestra gratis). Se mantienen títulos, descripciones, duraciones
+  y `videoResumenUrl` (avance comercial).
+- En los cursos gratis, o con acceso, `contenidoBloqueado` es `false` y todo llega con video.
 
 | Método | Ruta    | Permiso | Respuesta OK |
 |--------|---------|---------|--------------|
@@ -344,7 +353,7 @@ Todos necesitan el token (el gateway agrega **`X-Usuario-Id`**; sin token: `401`
 |--------|------|---------|--------------|
 | POST   | `/inscripciones` (body `{"cursoId": 4}`) | Cualquier usuario. Si el curso no es gratis, necesita Plan Pro | 201 |
 | GET    | `/inscripciones/usuario/{usuarioId}` | El mismo usuario o ADMINISTRADOR | 200 |
-| PUT    | `/inscripciones/{id}/lecciones` (body `{"modulo": 0, "leccion": 2, "completada": true}`) | El dueño de la inscripción | 200 |
+| PUT    | `/inscripciones/{id}/lecciones` (body `{"modulo": 0, "leccion": 2, "completada": true}`) | El dueño de la inscripción. En cursos no gratis, Plan Pro vigente (salvo la lección `0-0`) | 200 |
 | DELETE | `/inscripciones/{id}` | El dueño o ADMINISTRADOR | 204 |
 
 Respuesta: `{id, usuarioId, cursoId, cursoTitulo, fechaInscripcion, leccionesCompletadas}`.
@@ -354,6 +363,11 @@ Respuesta: `{id, usuarioId, cursoId, cursoTitulo, fechaInscripcion, leccionesCom
 - `leccionesCompletadas` guarda cada lección como `"modulo-leccion"` con posiciones desde 0
   (ej. `"0-2"` = tercera lección del primer módulo). `modulo` y `leccion` deben ser 0 o mayores.
 - `cursoTitulo` se guarda al inscribirse, para mostrar "mis cursos" sin llamar a `cursos`.
+- **Plan Pro vencido:** al marcar o desmarcar una lección de un curso que no es gratis, si el usuario no tiene Plan Pro
+  vigente (y no es `ADMINISTRADOR` ni `INSTRUCTOR`) responde
+  `403 "Tu Plan Pro venció. Renuévalo para continuar este curso; tu avance quedó guardado"`. La lección `"0-0"`
+  (la muestra gratis) siempre se puede marcar. La inscripción y su avance **no se borran**: siguen apareciendo en
+  `GET /inscripciones/usuario/{usuarioId}` y se puede continuar al renovar el plan.
 
 ### Preguntas al instructor
 

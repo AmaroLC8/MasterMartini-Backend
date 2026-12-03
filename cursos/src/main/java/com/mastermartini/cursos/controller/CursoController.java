@@ -30,18 +30,23 @@ public class CursoController {
     // Lista los cursos. Filtros opcionales y combinables: /api/cursos?categoria=Panadería&gratis=true
     // @GetMapping: atiende peticiones GET.
     // @RequestParam(required = false): lee un parámetro de la URL; si no viene, queda en null.
+    // @RequestHeader(required = false): X-Usuario-Id es opcional; sin él se responde como anónimo.
     @GetMapping
     public ResponseEntity<List<CursoResponse>> listar(
             @RequestParam(required = false) String categoria,
-            @RequestParam(required = false) Boolean gratis) {
-        return ResponseEntity.ok(cursoService.listar(categoria, gratis));
+            @RequestParam(required = false) Boolean gratis,
+            @RequestHeader(value = "X-Usuario-Id", required = false) Long solicitanteId) {
+        return ResponseEntity.ok(cursoService.listar(categoria, gratis, solicitanteId));
     }
 
     // Devuelve el curso completo (con módulos y lecciones). 404 si no existe.
+    // Los videos de un curso Plan Pro solo llegan si quien pide tiene acceso (ver contenidoBloqueado).
     // @PathVariable: toma el valor de {id} desde la URL.
     @GetMapping("/{id}")
-    public ResponseEntity<CursoResponse> obtenerPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(cursoService.obtenerPorId(id));
+    public ResponseEntity<CursoResponse> obtenerPorId(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Usuario-Id", required = false) Long solicitanteId) {
+        return ResponseEntity.ok(cursoService.obtenerPorId(id, solicitanteId));
     }
 
     // Crea un curso (solo INSTRUCTOR o ADMINISTRADOR) y responde 201 CREATED.

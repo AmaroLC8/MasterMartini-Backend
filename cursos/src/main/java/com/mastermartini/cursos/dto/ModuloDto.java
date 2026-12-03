@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Datos de un módulo, tal como los lee y envía la app: {"titulo", "lecciones": [...]}.
@@ -26,6 +27,16 @@ public record ModuloDto(
                 m.getTitulo(),
                 m.getLecciones().stream().map(LeccionDto::desdeEntidad).toList()
         );
+    }
+
+    // Copia del módulo sin videos; si conservarPrimera, la primera lección mantiene el suyo (muestra gratis).
+    public ModuloDto sinVideos(boolean conservarPrimera) {
+        List<LeccionDto> copia = new ArrayList<>();
+        for (int i = 0; i < lecciones.size(); i++) {
+            LeccionDto leccion = lecciones.get(i);
+            copia.add(conservarPrimera && i == 0 ? leccion : leccion.sinVideo());
+        }
+        return new ModuloDto(titulo, copia);
     }
 
     // Convierte el DTO recibido en una entidad Modulo (con sus lecciones) para guardarla.

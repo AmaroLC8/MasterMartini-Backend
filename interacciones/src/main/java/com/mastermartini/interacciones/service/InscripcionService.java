@@ -26,6 +26,9 @@ import java.util.List;
 public class InscripcionService {
 
     private static final String SIN_PERMISO = "No tienes permiso para realizar esta acción";
+    private static final String PLAN_VENCIDO =
+            "Tu Plan Pro venció. Renuévalo para continuar este curso; tu avance quedó guardado";
+    private static final String LECCION_MUESTRA = "0-0"; // Primera lección: muestra gratis de los cursos Pro
 
     private final InscripcionRepository inscripcionRepository;
     private final UsuariosClient usuariosClient;
@@ -78,6 +81,7 @@ public class InscripcionService {
 
     // Marca o desmarca una lección como completada; solo el dueño de la inscripción.
     // La lección se guarda como "modulo-leccion", ej. {"modulo": 0, "leccion": 2} -> "0-2".
+    // En un curso Plan Pro exige el plan vigente (o ser ADMINISTRADOR/INSTRUCTOR), salvo la lección 0-0.
     @Transactional
     public InscripcionResponse marcarLeccion(Long id, ProgresoLeccionRequest req, Long solicitanteId) {
         Inscripcion inscripcion = buscarInscripcion(id);
@@ -86,6 +90,9 @@ public class InscripcionService {
         }
 
         String clave = req.modulo() + "-" + req.leccion();
+        if (!clave.equals(LECCION_MUESTRA)) {
+            verificarAccesoCurso(inscripcion.getCursoId(), solicitanteId);
+        }
         List<String> completadas = inscripcion.getLeccionesCompletadas();
         if (req.completada()) {
             if (!completadas.contains(clave)) { // No se repite si ya estaba marcada
@@ -105,6 +112,14 @@ public class InscripcionService {
             verificarAdministrador(solicitanteId);
         }
         inscripcionRepository.delete(inscripcion);
+    }
+
+    // 403 si el curso no es gratis y el usuario no tiene acceso Plan Pro (la inscripción y su avance no se tocan).
+    private void verificarAccesoCurso(Long cursoId, Long solicitanteId) {
+        CursoRemoto curso = cursosClient.obtenerCurso(cursoId);
+        if (!curso.esGratis() && !usuariosClient.obtenerUsuario(solicitanteId).tieneAccesoPlanPro()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, PLAN_VENCIDO);
+        }
     }
 
     // Busca una inscripción por id o responde 404 si no existe.

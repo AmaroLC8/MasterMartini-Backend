@@ -70,5 +70,10 @@ public class UsuariosClient {
         public boolean esAdministrador() {
             return "ADMINISTRADOR".equals(rol);
         }
+
+        // true si puede avanzar en cursos Plan Pro: plan vigente (usuarios ya lo calcula) o ADMINISTRADOR/INSTRUCTOR.
+        public boolean tieneAccesoPlanPro() {
+            return planPro || esAdministrador() || "INSTRUCTOR".equals(rol);
+        }
     }
 }
