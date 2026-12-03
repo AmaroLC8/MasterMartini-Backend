@@ -35,7 +35,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     // Inserta los 4 usuarios de prueba si la tabla está vacía, completa sus nombres de negocio si faltan
-    // y migra el Plan Pro antiguo. El cliente de prueba parte sin Plan Pro.
+    // migra el Plan Pro antiguo y marca la privacidad como aceptada. El cliente de prueba parte sin Plan Pro.
     @Override
     public void run(String... args) {
         if (usuarioRepository.count() == 0) {
@@ -57,6 +57,19 @@ public class DataSeeder implements CommandLineRunner {
         }
         completarNombresNegocioPrueba();
         migrarPlanProAntiguo();
+        aceptarPrivacidadPrueba();
+    }
+
+    // Deja las 4 cuentas de prueba con la política de privacidad aceptada si aún no la tienen (idempotente).
+    private void aceptarPrivacidadPrueba() {
+        NEGOCIOS_PRUEBA.keySet().forEach(correo ->
+                usuarioRepository.findByCorreo(correo)
+                        .filter(u -> u.getPrivacidadAceptadaEn() == null)
+                        .ifPresent(u -> {
+                            u.aceptarPrivacidad();
+                            usuarioRepository.save(u);
+                        })
+        );
     }
 
     // Pasa los Plan Pro antiguos (plan_pro = true sin fecha) a 1 mes desde hoy por COMPRAS (idempotente).

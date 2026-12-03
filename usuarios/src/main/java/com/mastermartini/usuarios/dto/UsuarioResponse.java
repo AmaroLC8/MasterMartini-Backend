@@ -5,6 +5,7 @@ import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 // Datos del usuario que se devuelven a la app en formato JSON.
@@ -25,7 +26,8 @@ public record UsuarioResponse(
         PlanProMotivo planProMotivo, // COMPRAS o PAGO
         List<String> encuestaIntereses,
         String encuestaNivel,
-        String encuestaUbicacion
+        String encuestaUbicacion,
+        LocalDateTime privacidadAceptadaEn // Cuándo aceptó la política de privacidad (null en cuentas antiguas)
 ) {
     // Convierte la entidad de la base de datos (Usuario) en la respuesta que ve la app.
     public static UsuarioResponse desdeEntidad(Usuario u) {
@@ -45,7 +47,8 @@ public record UsuarioResponse(
                 u.getPlanProMotivo(),
                 u.getEncuestaIntereses() == null ? List.of() : List.copyOf(u.getEncuestaIntereses()),
                 u.getEncuestaNivel(),
-                u.getEncuestaUbicacion()
+                u.getEncuestaUbicacion(),
+                u.getPrivacidadAceptadaEn()
         );
     }
 }

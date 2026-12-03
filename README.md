@@ -191,7 +191,7 @@ header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); 
 
 | Método | Ruta                 | Permiso | Respuesta OK |
 |--------|----------------------|---------|--------------|
-| POST   | `/registro`          | Público (queda como CLIENTE). Devuelve el usuario + `token` (la app queda con la sesión iniciada) | 201 |
+| POST   | `/registro`          | Público (queda como CLIENTE). Exige `"aceptaPrivacidad": true`. Devuelve el usuario + `token` (la app queda con la sesión iniciada) | 201 |
 | POST   | `/login`             | Público (correo o RUT + contraseña). Devuelve el usuario + `token` | 200 |
 | POST   | `/recuperar`         | Público | 200 |
 | POST   | `/restablecer`       | Público | 200 |
@@ -201,10 +201,11 @@ header **`X-Usuario-Id`** que lee el microservicio. Sin token: `401` (gateway); 
 | GET    | `/` (opcional `?rol=CLIENTE`) | VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/plan-pro`     | VENTAS o ADMINISTRADOR | 200 |
 | PUT    | `/{id}/rol`          | ADMINISTRADOR (no puede cambiar su propio rol) | 200 |
+| DELETE | `/yo`                | El propio usuario (con token). Un ADMINISTRADOR no puede (`400`) | 204 |
 | DELETE | `/{id}`              | ADMINISTRADOR (no puede eliminar su propia cuenta) | 204 |
 
 Detalles:
-- Campos del usuario en respuestas (`UsuarioResponse`, `SesionResponse` y listado `GET /api/usuarios`): `id`, `nombre`, `nombreNegocio`, `rut`, `correo`, `telefono`, `rubro`, `personasNegocio`, `rol`, `planPro`, `planProHasta`, `planProActivadoPor`, `planProMotivo`, `encuestaIntereses`, `encuestaNivel` y `encuestaUbicacion` (más `token` en registro/login).
+- Campos del usuario en respuestas (`UsuarioResponse`, `SesionResponse` y listado `GET /api/usuarios`): `id`, `nombre`, `nombreNegocio`, `rut`, `correo`, `telefono`, `rubro`, `personasNegocio`, `rol`, `planPro`, `planProHasta`, `planProActivadoPor`, `planProMotivo`, `encuestaIntereses`, `encuestaNivel`, `encuestaUbicacion` y `privacidadAceptadaEn` (más `token` en registro/login).
 - `nombreNegocio` es obligatorio al registrarse y al editar perfil (2 a 80 caracteres); los usuarios previos en BD quedan con `nombreNegocio` en `null`.
 - `PUT /api/usuarios/{id}/encuesta` recibe `{"intereses": [...], "nivel": "...", "ubicacion": "..."}` (`encuestaIntereses` se guarda en `usuario_encuesta_intereses`; `encuestaNivel` y `encuestaUbicacion` son opcionales/nullable).
 - **Plan Pro con vencimiento:** `planPro` es `true` mientras el plan esté vigente (hoy en Chile, `America/Santiago`, no pasa de `planProHasta`; el último día cuenta). `planProHasta` es el último día del plan (`"2027-03-02"` o `null`), `planProActivadoPor` el nombre de quien lo activó y `planProMotivo` es `COMPRAS` (incluido por compras de insumos) o `PAGO` (pagado $9.990 al mes). `cursos` e `interacciones` siguen leyendo solo `planPro`.
@@ -212,6 +213,18 @@ Detalles:
   - Activar: `meses` debe ser `1`, `3` o `12` (otro valor o sin `meses` → `400`). Si el plan sigue vigente se extiende desde `planProHasta`; si no, desde hoy. Si no viene `motivo`, queda `COMPRAS`. `planProActivadoPor` queda con el nombre del usuario VENTAS/ADMINISTRADOR que lo activa.
   - Quitar: `planProHasta`, `planProMotivo` y `planProActivadoPor` quedan en `null` y `planPro` en `false` desde ya.
   - Al iniciar, los usuarios con la columna antigua `plan_pro = true` y sin `planProHasta` quedan con 1 mes desde hoy, motivo `COMPRAS` y activado por `"Sistema"` (idempotente).
+- **Consentimiento de privacidad:** `POST /registro` debe traer `"aceptaPrivacidad": true`; si no viene o es `false` responde
+  `400 "Debes aceptar la política de privacidad para crear tu cuenta"`. Al registrar se guardan `privacidadAceptadaEn`
+  (fecha y hora de Chile, ej. `"2026-12-02T10:15:30"`) y `versionPrivacidad` (`"1.0"`, solo en la BD). Las cuentas antiguas
+  quedan con `privacidadAceptadaEn` en `null`; las 4 cuentas de prueba se marcan como aceptadas al iniciar (idempotente).
+- **Eliminar mi cuenta:** `DELETE /api/usuarios/yo` elimina la cuenta del usuario del token y responde `204`. Antes de
+  borrarla, `usuarios` le pide a `interacciones` que borre sus inscripciones (con el avance), preguntas y solicitudes de
+  cotización (`DELETE /internal/usuarios/{id}`, ver "Endpoint interno"). Si `interacciones` no responde, la cuenta
+  **no** se borra y la respuesta es `503 "No pudimos eliminar tu cuenta ahora, inténtalo más tarde"`, para no dejar datos
+  personales huérfanos. `DELETE /api/usuarios/{id}` (administrador) limpia `interacciones` de la misma forma
+  (`503 "No pudimos eliminar la cuenta ahora, inténtalo más tarde"`).
+- `usuarios` encuentra a `interacciones` con `interacciones.url=${INTERACCIONES_URL:http://localhost:9093}`
+  (en Docker, `INTERACCIONES_URL=http://interacciones:9093`).
 - El correo se guarda y busca en minúsculas y sin espacios; el RUT sin puntos y con la `K` en mayúscula.
 - `/recuperar` responde lo mismo exista o no el correo. El código (6 dígitos, dura 10 minutos)
   se muestra en la consola del servidor, porque no hay envío real de correos.
@@ -430,6 +443,18 @@ Las direcciones se configuran en `interacciones/src/main/resources/application.p
 usuarios.url=${USUARIOS_URL:http://localhost:9091}
 cursos.url=${CURSOS_URL:http://localhost:9092}
 ```
+
+### Endpoint interno: borrar los datos de un usuario
+
+| Método | Ruta | Quién lo llama | Respuesta OK |
+|--------|------|----------------|--------------|
+| DELETE | `/internal/usuarios/{usuarioId}` | Solo `usuarios`, al eliminar una cuenta | 204 |
+
+Borra todas las inscripciones (con su avance), preguntas y solicitudes de cotización del usuario; si no tiene nada,
+igual responde `204`. **No pasa por el gateway**: `usuarios` lo llama directo a `interacciones` (puerto 9093) y el gateway
+no tiene ruta para `/internal/**`, así que por el `8088` responde `404`. Así nadie desde la app o internet puede borrar
+los datos de otra persona. En Docker solo el gateway publica su puerto, por lo que `interacciones` no es accesible desde afuera.
+Este endpoint no pide `X-Usuario-Id` porque confía en que solo lo llama otro microservicio de la red interna.
 
 ### Datos de prueba
 

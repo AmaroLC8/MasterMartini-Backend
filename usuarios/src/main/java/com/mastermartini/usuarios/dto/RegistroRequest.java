@@ -37,5 +37,8 @@ public record RegistroRequest(
 
         @NotBlank(message = "La contraseña es obligatoria")
         @Size(min = 4, message = "La contraseña debe tener al menos 4 caracteres")
-        String password
+        String password,
+
+        // Debe venir en true; si no, UsuarioService responde 400.
+        Boolean aceptaPrivacidad
 ) {}

@@ -15,4 +15,7 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
 
     // Revisa si el usuario ya está inscrito en el curso (para no inscribirlo dos veces y para permitir preguntar).
     boolean existsByUsuarioIdAndCursoId(Long usuarioId, Long cursoId);
+
+    // Borra todas las inscripciones de un usuario (con su progreso) y devuelve cuántas borró.
+    long deleteByUsuarioId(Long usuarioId);
 }

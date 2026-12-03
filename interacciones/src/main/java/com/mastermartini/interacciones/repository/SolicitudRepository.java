@@ -17,4 +17,7 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
 
     // Solicitudes de un estado, la más nueva primero.
     List<Solicitud> findByEstadoOrderByFechaCreacionDesc(EstadoSolicitud estado);
+
+    // Borra todas las solicitudes de un usuario y devuelve cuántas borró.
+    long deleteByUsuarioId(Long usuarioId);
 }

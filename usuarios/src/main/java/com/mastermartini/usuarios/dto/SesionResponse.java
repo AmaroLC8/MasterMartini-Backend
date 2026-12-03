@@ -5,6 +5,7 @@ import com.mastermartini.usuarios.model.Rol;
 import com.mastermartini.usuarios.model.Usuario;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 // Respuesta de login y registro: los mismos campos que UsuarioResponse más el "token" JWT.
@@ -26,6 +27,7 @@ public record SesionResponse(
         List<String> encuestaIntereses,
         String encuestaNivel,
         String encuestaUbicacion,
+        LocalDateTime privacidadAceptadaEn, // Cuándo aceptó la política de privacidad
         String token
 ) {
     // Arma la respuesta a partir de la entidad Usuario y del token ya generado.
@@ -47,6 +49,7 @@ public record SesionResponse(
                 u.getEncuestaIntereses() == null ? List.of() : List.copyOf(u.getEncuestaIntereses()),
                 u.getEncuestaNivel(),
                 u.getEncuestaUbicacion(),
+                u.getPrivacidadAceptadaEn(),
                 token
         );
     }

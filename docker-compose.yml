@@ -26,6 +26,7 @@ services:
       DB_USER: root
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en el archivo .env}
+      INTERACCIONES_URL: http://interacciones:9093
       JAVA_OPTS: "-Xmx256m -Xms128m"
 
   cursos:

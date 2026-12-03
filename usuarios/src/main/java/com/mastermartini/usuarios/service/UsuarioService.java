@@ -1,5 +1,6 @@
 package com.mastermartini.usuarios.service;
 
+import com.mastermartini.usuarios.client.InteraccionesClient;
 import com.mastermartini.usuarios.config.JwtService;
 import com.mastermartini.usuarios.dto.*;
 import com.mastermartini.usuarios.exception.ApiException;
@@ -41,12 +42,16 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final InteraccionesClient interaccionesClient;
 
-    // Spring entrega el repositorio, el codificador de contraseñas y el generador de tokens por el constructor.
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    // Spring entrega el repositorio, el codificador de contraseñas, el generador de tokens
+    // y el cliente de interacciones por el constructor.
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+                          InteraccionesClient interaccionesClient) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.interaccionesClient = interaccionesClient;
     }
 
     // Registra un nuevo usuario con rol CLIENTE y sin Plan Pro; responde 409 si el correo o el RUT ya existen.
@@ -55,6 +60,9 @@ public class UsuarioService {
         String correo = normalizarCorreo(req.correo());
         String rut = normalizarRut(req.rut());
 
+        if (!Boolean.TRUE.equals(req.aceptaPrivacidad())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Debes aceptar la política de privacidad para crear tu cuenta");
+        }
         if (usuarioRepository.existsByCorreo(correo)) {
             throw new ApiException(HttpStatus.CONFLICT, "El correo ya esta registrado");
         }
@@ -73,6 +81,7 @@ public class UsuarioService {
                 Rol.CLIENTE,
                 false
         );
+        nuevo.aceptarPrivacidad(); // Guarda la fecha y la versión "1.0"
         Usuario guardado = usuarioRepository.save(nuevo);
         return crearSesion(guardado);
     }
@@ -235,6 +244,24 @@ public class UsuarioService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "No puedes eliminar tu propia cuenta");
         }
         Usuario usuario = buscarUsuarioPorId(id); // Responde 404 si no existe
+        borrarConSusDatos(usuario, "No pudimos eliminar la cuenta ahora, inténtalo más tarde");
+    }
+
+    // Elimina la cuenta de quien hace la petición (DELETE /api/usuarios/yo); un ADMINISTRADOR no puede.
+    @Transactional
+    public void eliminarMiCuenta(Long solicitanteId) {
+        Usuario usuario = buscarUsuarioPorId(solicitanteId);
+        if (usuario.getRol() == Rol.ADMINISTRADOR) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Un administrador no puede eliminar su propia cuenta");
+        }
+        borrarConSusDatos(usuario, "No pudimos eliminar tu cuenta ahora, inténtalo más tarde");
+    }
+
+    // Primero pide a interacciones borrar sus datos; si no responde, 503 y el usuario NO se borra (sin datos huérfanos).
+    private void borrarConSusDatos(Usuario usuario, String mensajeError) {
+        if (!interaccionesClient.eliminarDatosUsuario(usuario.getId())) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, mensajeError);
+        }
         usuarioRepository.delete(usuario);
     }
 

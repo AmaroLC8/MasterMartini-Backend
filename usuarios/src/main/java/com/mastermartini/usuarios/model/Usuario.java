@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +69,9 @@ public class Usuario {
     private String encuestaNivel; // Nivel declarado en la encuesta (nullable)
     private String encuestaUbicacion; // Ubicación declarada en la encuesta (nullable)
 
+    private LocalDateTime privacidadAceptadaEn; // Cuándo aceptó la política de privacidad (nullable en usuarios antiguos)
+    private String versionPrivacidad; // Versión de la política que aceptó, ej: "1.0" (nullable)
+
     // Se llenan solo cuando el usuario pide recuperar su contraseña
     private String codigoRecuperacion;
     private LocalDateTime codigoExpira;
@@ -90,6 +94,15 @@ public class Usuario {
         this.password = password;
         this.rol = rol;
         this.planProAntiguo = planPro; // Al arrancar, DataSeeder lo migra a planProHasta
+    }
+
+    // Versión vigente de la política de privacidad.
+    public static final String VERSION_PRIVACIDAD_ACTUAL = "1.0";
+
+    // Registra que acepta la política vigente ahora (hora de Chile, sin milisegundos).
+    public void aceptarPrivacidad() {
+        this.privacidadAceptadaEn = LocalDateTime.now(ZONA_CHILE).truncatedTo(ChronoUnit.SECONDS);
+        this.versionPrivacidad = VERSION_PRIVACIDAD_ACTUAL;
     }
 
     // Zona horaria de Chile, para que "hoy" sea el mismo día que ve el usuario.
@@ -158,6 +171,12 @@ public class Usuario {
 
     public String getCodigoRecuperacion() { return codigoRecuperacion; }
     public void setCodigoRecuperacion(String codigoRecuperacion) { this.codigoRecuperacion = codigoRecuperacion; }
+
+    public LocalDateTime getPrivacidadAceptadaEn() { return privacidadAceptadaEn; }
+    public void setPrivacidadAceptadaEn(LocalDateTime privacidadAceptadaEn) { this.privacidadAceptadaEn = privacidadAceptadaEn; }
+
+    public String getVersionPrivacidad() { return versionPrivacidad; }
+    public void setVersionPrivacidad(String versionPrivacidad) { this.versionPrivacidad = versionPrivacidad; }
 
     public LocalDateTime getCodigoExpira() { return codigoExpira; }
     public void setCodigoExpira(LocalDateTime codigoExpira) { this.codigoExpira = codigoExpira; }

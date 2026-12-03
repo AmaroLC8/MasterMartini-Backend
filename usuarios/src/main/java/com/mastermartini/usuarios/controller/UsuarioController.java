@@ -121,9 +121,17 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.cambiarRol(id, req, solicitanteId));
     }
 
-    // Elimina un usuario y responde 204 NO CONTENT (sin cuerpo). Solo ADMINISTRADOR,
-    // y no puede eliminar su propia cuenta.
+    // Elimina la cuenta de quien hace la petición (también sus datos en interacciones) y responde 204.
+    // Un ADMINISTRADOR no puede (400). "/yo" tiene prioridad sobre "/{id}" por ser una ruta fija.
     // @DeleteMapping: atiende peticiones DELETE (eliminar un recurso).
+    @DeleteMapping("/yo")
+    public ResponseEntity<Void> eliminarMiCuenta(@RequestHeader("X-Usuario-Id") Long solicitanteId) {
+        usuarioService.eliminarMiCuenta(solicitanteId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Elimina un usuario (y sus datos en interacciones) y responde 204 NO CONTENT (sin cuerpo). Solo ADMINISTRADOR,
+    // y no puede eliminar su propia cuenta.
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(
             @PathVariable Long id,
